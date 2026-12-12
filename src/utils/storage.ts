@@ -2,6 +2,10 @@ import {
   PersistedPlayerAnalyticsState,
   PlayerAnalyticsCoordinator,
 } from '../analytics/PlayerAnalyticsCoordinator';
+import {
+  GraphicsQualityPreset,
+  isValidGraphicsQuality,
+} from '../rendering/GraphicsQualityManager';
 import { DEFAULT_AIRFLOW_CONFIG } from '../heat/AirflowConfiguration';
 import { BellowsCyclePhase, isValidBellowsCyclePhase } from '../heat/AirflowState';
 import { FurnaceOperatingState, isValidFurnaceOperatingState } from '../heat/FurnaceState';
@@ -203,10 +207,14 @@ export interface GameSettings {
   schemaVersion: number;
   masterVolume: number;
   musicVolume: number;
+  ambientVolume: number;
   sfxVolume: number;
   muted: boolean;
   particleDensity: ParticleDensity;
+  graphicsQuality: GraphicsQualityPreset;
   reducedMotion: boolean;
+  skipIntroByDefault: boolean;
+  introSeen: boolean;
 }
 
 export interface SaveData {
@@ -244,10 +252,14 @@ export function createDefaultSettings(): GameSettings {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     masterVolume: 0.75,
     musicVolume: 0.6,
-    sfxVolume: 0.7,
+    ambientVolume: 0.7,
+    sfxVolume: 0.75,
     muted: false,
     particleDensity: 'high',
+    graphicsQuality: 'high',
     reducedMotion: prefersReducedMotionDefault(),
+    skipIntroByDefault: false,
+    introSeen: false,
   };
 }
 
@@ -255,10 +267,14 @@ export const DEFAULT_SETTINGS: GameSettings = {
   schemaVersion: SETTINGS_SCHEMA_VERSION,
   masterVolume: 0.75,
   musicVolume: 0.6,
-  sfxVolume: 0.7,
+  ambientVolume: 0.7,
+  sfxVolume: 0.75,
   muted: false,
   particleDensity: 'high',
+  graphicsQuality: 'high',
   reducedMotion: false,
+  skipIntroByDefault: false,
+  introSeen: false,
 };
 
 function isStorageAvailable(): boolean {
@@ -1713,6 +1729,10 @@ export function loadSettings(): GameSettings {
       density = parsed.reducedParticles ? 'low' : 'high';
     }
 
+    const graphicsQuality: GraphicsQualityPreset = isValidGraphicsQuality(parsed.graphicsQuality)
+      ? parsed.graphicsQuality
+      : density;
+
     return {
       schemaVersion: SETTINGS_SCHEMA_VERSION,
       masterVolume:
@@ -1723,14 +1743,24 @@ export function loadSettings(): GameSettings {
         typeof parsed.musicVolume === 'number' && Number.isFinite(parsed.musicVolume)
           ? clamp(parsed.musicVolume, 0, 1)
           : fallback.musicVolume,
+      ambientVolume:
+        typeof parsed.ambientVolume === 'number' && Number.isFinite(parsed.ambientVolume)
+          ? clamp(parsed.ambientVolume, 0, 1)
+          : fallback.ambientVolume,
       sfxVolume:
         typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)
           ? clamp(parsed.sfxVolume, 0, 1)
           : fallback.sfxVolume,
       muted: typeof parsed.muted === 'boolean' ? parsed.muted : fallback.muted,
       particleDensity: density,
+      graphicsQuality,
       reducedMotion:
         typeof parsed.reducedMotion === 'boolean' ? parsed.reducedMotion : fallback.reducedMotion,
+      skipIntroByDefault:
+        typeof parsed.skipIntroByDefault === 'boolean'
+          ? parsed.skipIntroByDefault
+          : fallback.skipIntroByDefault,
+      introSeen: typeof parsed.introSeen === 'boolean' ? parsed.introSeen : fallback.introSeen,
     };
   } catch {
     return fallback;

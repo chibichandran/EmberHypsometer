@@ -1,6 +1,7 @@
 import { GameState } from './types';
 
 const OVERLAY_STATES = new Set<GameState>([
+  'CINEMATIC_INTRO',
   'HOW_TO_PLAY',
   'SETTINGS',
   'LEVEL_SELECT',
@@ -55,6 +56,7 @@ export class GameStateManager {
   public isSimulationPaused(): boolean {
     return (
       this.currentState === 'PAUSED' ||
+      this.currentState === 'CINEMATIC_INTRO' ||
       this.currentState === 'GAME_ENDING' ||
       this.currentState === 'FINAL_GAME_RESULTS' ||
       this.currentState === 'FINAL_SCIENTIFIC_REPORT' ||

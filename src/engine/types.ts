@@ -15,9 +15,11 @@ import {
 } from '../progression/LevelResult';
 import { ScaledViewport } from '../rendering/CanvasScaler';
 import { GameSettings, SaveData, SavedPlayerState } from '../utils/storage';
+import { SceneTransitionSnapshot } from './SceneTransitionController';
 
 export type GameState =
   | 'MAIN_MENU'
+  | 'CINEMATIC_INTRO'
   | 'LEVEL_SELECT'
   | 'HOW_TO_PLAY'
   | 'SETTINGS'
@@ -61,14 +63,17 @@ export interface EngineSnapshot {
   endingSequence: EndingSequenceSnapshot;
   completionScreenOpen: boolean;
   activeAchievementToast: UnlockedAchievementEvent | null;
+  queuedAchievementCount: number;
   furnacePanelOpen: boolean;
   bellowsPanelOpen: boolean;
   gearPanelOpen: boolean;
   barometricPanelOpen: boolean;
   hypsometerPanelOpen: boolean;
   elevationPanelOpen: boolean;
+  pressureGaugePanelOpen: boolean;
   weatherStationPanelOpen: boolean;
   windShieldPanelOpen: boolean;
+  sceneTransition: SceneTransitionSnapshot;
   debugEnabled: boolean;
   fps: number;
   hasSaveData: boolean;

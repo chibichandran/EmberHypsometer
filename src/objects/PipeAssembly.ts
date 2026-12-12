@@ -1,6 +1,7 @@
 import { FORGE_PALETTE } from '../assets/ForgePalette';
 import { BarometricSimulationSnapshot } from '../barometric/BarometricSimulation';
 import { BarometricTubeSnapshot } from '../barometric/BarometricTube';
+import { ElevationCalculationSnapshot } from '../elevation/ElevationState';
 import { clamp } from '../utils/math';
 import { GameObject } from './GameObject';
 
@@ -20,6 +21,7 @@ export class PipeAssembly implements GameObject {
   private elapsedTime = 0;
   private reducedMotion = false;
   private barometric: BarometricSimulationSnapshot | null = null;
+  private elevation: ElevationCalculationSnapshot | null = null;
 
   constructor(
     x = 552,
@@ -48,10 +50,12 @@ export class PipeAssembly implements GameObject {
     elapsedTime: number,
     reducedMotion = false,
     barometricSnapshot?: BarometricSimulationSnapshot,
+    elevationSnapshot?: ElevationCalculationSnapshot,
   ): void {
     this.elapsedTime = elapsedTime;
     this.reducedMotion = reducedMotion;
     this.barometric = barometricSnapshot ?? null;
+    this.elevation = elevationSnapshot ?? null;
   }
 
   public render(ctx: CanvasRenderingContext2D): void {
@@ -177,8 +181,26 @@ export class PipeAssembly implements GameObject {
       ctx.stroke();
     }
 
-    const needleAngle = -Math.PI * 0.35 + needleSwing;
-    ctx.strokeStyle = FORGE_PALETTE.burntOrange;
+    // Needle reflects validated calculated pressure ONLY after valid submission;
+    // otherwise shows safe conduit steam-activity readiness without revealing hidden kPa.
+    const validatedPressureKpa =
+      this.elevation?.puzzleSolved && this.elevation.calculatedPressureKpa !== null
+        ? this.elevation.calculatedPressureKpa
+        : null;
+    let needleAngle: number;
+    if (validatedPressureKpa !== null) {
+      const pNorm = clamp((validatedPressureKpa - 50) / 60, 0, 1);
+      const jitter = this.reducedMotion ? 0 : Math.sin(this.elapsedTime * 2.4) * 0.015;
+      needleAngle = Math.PI * 0.8 + pNorm * Math.PI * 1.4 + jitter;
+    } else {
+      const readinessRatio = clamp(steamEnergy, 0, 1);
+      needleAngle =
+        Math.PI * 0.8 +
+        readinessRatio * Math.PI * 0.28 +
+        (this.reducedMotion ? 0 : Math.sin(this.elapsedTime * 1.8) * 0.04);
+    }
+
+    ctx.strokeStyle = validatedPressureKpa !== null ? FORGE_PALETTE.emberHot : FORGE_PALETTE.mountainSteelBlue;
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(dialX, dialY);
@@ -191,6 +213,12 @@ export class PipeAssembly implements GameObject {
     ctx.fillStyle = FORGE_PALETTE.bronzeLight;
     ctx.beginPath();
     ctx.arc(dialX, dialY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Status indicator bezel jewel (blue/slate awaiting survey -> amber/green verified)
+    ctx.fillStyle = validatedPressureKpa !== null ? '#10B981' : '#38BDF8';
+    ctx.beginPath();
+    ctx.arc(dialX, dialY + dialR - 11, 3.2, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { TubeId } from '../barometric/BarometricConfiguration';
 import { BarometricSimulationSnapshot } from '../barometric/BarometricSimulation';
 import { ElevationCalculationSnapshot } from '../elevation/ElevationState';
@@ -36,6 +37,7 @@ import { Level2CompletionScreen } from './Level2CompletionScreen';
 import { LevelCompletionScreen } from './LevelCompletionScreen';
 import { MechanicalStatusHUD } from './MechanicalStatusHUD';
 import { MountainWeatherPanel } from './MountainWeatherPanel';
+import { PressureGaugePanel } from './PressureGaugePanel';
 import { WindShieldControlPanel } from './WindShieldControlPanel';
 
 interface ForgeOverlayProps {
@@ -58,12 +60,14 @@ interface ForgeOverlayProps {
   highAltitudeExperiment: HighAltitudeExperimentSnapshot;
   completionScreenOpen: boolean;
   activeAchievementToast: UnlockedAchievementEvent | null;
+  queuedAchievementCount: number;
   furnacePanelOpen: boolean;
   bellowsPanelOpen: boolean;
   gearPanelOpen: boolean;
   barometricPanelOpen: boolean;
   hypsometerPanelOpen: boolean;
   elevationPanelOpen: boolean;
+  pressureGaugePanelOpen: boolean;
   weatherStationPanelOpen: boolean;
   windShieldPanelOpen: boolean;
   reducedMotion: boolean;
@@ -77,6 +81,7 @@ interface ForgeOverlayProps {
   onCloseBarometricPanel: () => void;
   onCloseHypsometerPanel: () => void;
   onCloseElevationPanel: () => void;
+  onClosePressureGaugePanel: () => void;
   onCloseWeatherStationPanel: () => void;
   onCloseWindShieldPanel: () => void;
   onSetWindShieldPosition: (nextPct: number) => void;
@@ -175,12 +180,14 @@ export function ForgeOverlay({
   highAltitudeExperiment,
   completionScreenOpen,
   activeAchievementToast,
+  queuedAchievementCount,
   furnacePanelOpen,
   bellowsPanelOpen,
   gearPanelOpen,
   barometricPanelOpen,
   hypsometerPanelOpen,
   elevationPanelOpen,
+  pressureGaugePanelOpen,
   weatherStationPanelOpen,
   windShieldPanelOpen,
   reducedMotion,
@@ -194,6 +201,7 @@ export function ForgeOverlay({
   onCloseBarometricPanel,
   onCloseHypsometerPanel,
   onCloseElevationPanel,
+  onClosePressureGaugePanel,
   onCloseWeatherStationPanel,
   onCloseWindShieldPanel,
   onSetWindShieldPosition,
@@ -288,8 +296,32 @@ export function ForgeOverlay({
   const isBarometricInRange = nearbyStationIds.includes('barometric-tubes');
   const isHypsometerInRange = nearbyStationIds.includes('hypsometer-instrument');
   const isWorkbenchInRange = nearbyStationIds.includes('blacksmith-workbench');
+  const isPressureGaugeInRange = nearbyStationIds.includes('pressure-gauge');
   const isWeatherStationInRange = nearbyStationIds.includes('mountain-weather-station');
   const isWindShieldInRange = nearbyStationIds.includes('wind-shield-control');
+  const [compactHud, setCompactHud] = useState<boolean>(false);
+  const [objectiveBanner, setObjectiveBanner] = useState<string | null>(null);
+  const prevObjectiveIndexRef = useRef<number>(heat.objectiveIndex);
+  const prevLevelIdRef = useRef<string>(activeLevelId);
+
+  useEffect(() => {
+    if (prevLevelIdRef.current !== activeLevelId) {
+      prevLevelIdRef.current = activeLevelId;
+      prevObjectiveIndexRef.current = heat.objectiveIndex;
+      setObjectiveBanner(null);
+      return;
+    }
+    if (heat.objectiveIndex > prevObjectiveIndexRef.current) {
+      prevObjectiveIndexRef.current = heat.objectiveIndex;
+      setObjectiveBanner(`Objective ${heat.objectiveIndex}/${heat.totalObjectives} Complete`);
+      const timer = window.setTimeout(() => {
+        setObjectiveBanner(null);
+      }, 2600);
+      return () => window.clearTimeout(timer);
+    }
+    prevObjectiveIndexRef.current = heat.objectiveIndex;
+    return undefined;
+  }, [activeLevelId, heat.objectiveIndex, heat.totalObjectives]);
   const hideLevelTarget =
     (level.id === LEVEL_1_ID || level.id === LEVEL_2_ID) && !elevation.puzzleSolved;
   const selectedBarometricTube =
@@ -484,6 +516,15 @@ export function ForgeOverlay({
         : '';
       return `Workbench: ${elevation.stageLabel} · ${elevText}${accText} · Journal ${elevation.journalCount} entries${inRange ? ' · Press E for Elevation Station' : ' · Approach workbench to calculate elevation'}`;
     }
+    if (stationId === 'pressure-gauge') {
+      const pressureText =
+        elevation.puzzleSolved && elevation.calculatedPressureKpa !== null
+          ? `${elevation.calculatedPressureKpa.toFixed(1)} kPa (${elevation.calculatedPressureMmHg?.toFixed(0) ?? '—'} mmHg)`
+          : barometric.boilingTubeCount > 0
+            ? `Manifold Active (${barometric.boilingTubeCount}/3 Boiling)`
+            : 'Standby · Unsurveyed';
+      return `Pressure Gauge: ${pressureText}${inRange ? ' · Press E to Inspect Gauge' : ' · Approach pipe manifold to inspect'}`;
+    }
     if (stationId === 'mountain-weather-station') {
       const env = heat.environment;
       return `Ambient: ${Math.round(env.ambientTemperatureC)}°C · Wind ${Math.round(env.windIntensityPct)}% (${env.windSpeedMps.toFixed(1)} m/s ${env.windDirection}) · Heat Loss ${env.environmentalHeatLossMultiplier.toFixed(2)}×${env.gustActive ? ' · GUST ACTIVE' : ''}${inRange ? ' · Press E for Weather Telemetry' : ' · Walk to ridge station to inspect'}`;
@@ -560,6 +601,7 @@ export function ForgeOverlay({
                 />
               </div>
               <span className={`font-medium ${statusToneClass}`}>
+                {heat.operatingState === 'overheating' ? '[CRIT] ' : ''}
                 {heat.operatingStateLabel}
               </span>
             </div>
@@ -623,140 +665,162 @@ export function ForgeOverlay({
               </span>
             </div>
 
-            <span aria-hidden="true" className="text-stone-700 hidden xl:inline">|</span>
+            {!compactHud && (
+              <>
+                <span aria-hidden="true" className="text-stone-700 hidden xl:inline">|</span>
 
-            {/* Mechanical Drive & Bellows Automation Status */}
-            <div
-              className="flex items-center gap-1.5 font-mono-tabular"
-              title="Coupled Gear Mechanism drive status, output RPM, and Bellows Automation mode."
-            >
-              <span className="text-stone-400">Gears</span>
-              <strong
-                className={
-                  mechanics.bellowsAutomation.gearCoupled
-                    ? 'text-amber-300'
-                    : mechanics.operatingStatus === 'jammed' ||
-                        mechanics.operatingStatus === 'overload' ||
-                        mechanics.operatingStatus === 'fault'
-                      ? 'text-red-400'
-                      : 'text-stone-200'
-                }
-              >
-                {mechanics.driveRunning
-                  ? `${mechanics.outputRpmMagnitude.toFixed(0)} RPM ${formatDirectionLabel(mechanics.outputDirection)}`
-                  : 'Off'}
-              </strong>
-              <span aria-hidden="true" className="text-stone-600">·</span>
-              <span className={heat.bellowsAutomated ? 'text-amber-200' : 'text-stone-400'}>
-                {heat.bellowsAutomated ? 'Auto Bellows' : 'Manual'}
-              </span>
-            </div>
+                {/* Mechanical Drive & Bellows Automation Status */}
+                <div
+                  className="flex items-center gap-1.5 font-mono-tabular"
+                  title="Coupled Gear Mechanism drive status, output RPM, and Bellows Automation mode."
+                >
+                  <span className="text-stone-400">Gears</span>
+                  <strong
+                    className={
+                      mechanics.bellowsAutomation.gearCoupled
+                        ? 'text-amber-300'
+                        : mechanics.operatingStatus === 'jammed' ||
+                            mechanics.operatingStatus === 'overload' ||
+                            mechanics.operatingStatus === 'fault'
+                          ? 'text-red-400'
+                          : 'text-stone-200'
+                    }
+                  >
+                    {mechanics.operatingStatus === 'jammed' ||
+                    mechanics.operatingStatus === 'overload' ||
+                    mechanics.operatingStatus === 'fault'
+                      ? '[FAULT] '
+                      : ''}
+                    {mechanics.driveRunning
+                      ? `${mechanics.outputRpmMagnitude.toFixed(0)} RPM ${formatDirectionLabel(mechanics.outputDirection)}`
+                      : 'Off'}
+                  </strong>
+                  <span aria-hidden="true" className="text-stone-600">·</span>
+                  <span className={heat.bellowsAutomated ? 'text-amber-200' : 'text-stone-400'}>
+                    {heat.bellowsAutomated ? 'Auto Bellows' : 'Manual'}
+                  </span>
+                </div>
 
-            <span aria-hidden="true" className="text-stone-700 hidden xl:inline">|</span>
+                <span aria-hidden="true" className="text-stone-700 hidden xl:inline">|</span>
 
-            {/* Barometric Tube Telemetry */}
-            <div
-              className="flex items-center gap-1.5 font-mono-tabular"
-              title="Selected Barometric Tube temperature, Atmospheric Pressure, Water Reservoir, and Boiling Stability."
-            >
-              <span className="text-stone-400">Tube {selectedBarometricTube.shortLabel}</span>
-              <strong
-                className={
-                  selectedBarometricTube.isEmpty
-                    ? 'text-red-400'
-                    : selectedBarometricTube.isBoiling
-                      ? 'text-amber-300'
-                      : 'text-sky-300'
-                }
-              >
-                {selectedBarometricTube.temperatureC.toFixed(1)}°C
-              </strong>
-              <span aria-hidden="true" className="text-stone-600">·</span>
-              <span className="text-stone-300">
-                {isLevel2 && !elevation.puzzleSolved
-                  ? 'Atm Unsurveyed'
-                  : `${barometric.atmosphericPressureKpa.toFixed(1)} kPa`}
-              </span>
-              <span aria-hidden="true" className="text-stone-600">·</span>
-              <span className="text-sky-300">
-                {Math.round(barometric.reservoirMl)} mL
-              </span>
-              <span aria-hidden="true" className="text-stone-600">·</span>
-              <span className={barometric.allTubesBoiling ? 'text-amber-300' : 'text-stone-300'}>
-                Boil {barometric.boilingTubeCount}/3
-              </span>
-            </div>
-
-            <span aria-hidden="true" className="text-stone-700 hidden xl:inline">|</span>
-
-            {/* Hypsometer Calibration Telemetry */}
-            <div
-              className="flex items-center gap-1.5 font-mono-tabular"
-              title="Hypsometer Calibration Status, Corrected Reading, and Scientific Tube Recordings."
-            >
-              <span className="text-stone-400">Hypso</span>
-              <strong
-                className={
-                  hypsometer.analysisCompleted
-                    ? 'text-emerald-300'
-                    : hypsometer.calibrationConfirmed
-                      ? 'text-amber-300'
-                      : hypsometer.calibrationStatus === 'invalidated'
+                {/* Barometric Tube Telemetry */}
+                <div
+                  className="flex items-center gap-1.5 font-mono-tabular"
+                  title="Selected Barometric Tube temperature, Atmospheric Pressure, Water Reservoir, and Boiling Stability."
+                >
+                  <span className="text-stone-400">Tube {selectedBarometricTube.shortLabel}</span>
+                  <strong
+                    className={
+                      selectedBarometricTube.isEmpty
                         ? 'text-red-400'
-                        : 'text-stone-200'
-                }
-              >
-                {hypsometer.correctedReadingC.toFixed(1)}°C
-              </strong>
-              <span aria-hidden="true" className="text-stone-600">·</span>
-              <span className={hypsometer.calibrationConfirmed ? 'text-amber-200' : 'text-stone-400'}>
-                {hypsometer.calibrationConfirmed ? 'Cal OK' : hypsometer.calibrationStatusLabel}
-              </span>
-              <span aria-hidden="true" className="text-stone-600">·</span>
-              <span className={hypsometer.allThreeTubesRecorded ? 'text-emerald-300' : 'text-stone-300'}>
-                {hypsometer.recordedCount}/3
-              </span>
-            </div>
+                        : selectedBarometricTube.isBoiling
+                          ? 'text-amber-300'
+                          : 'text-sky-300'
+                    }
+                  >
+                    {selectedBarometricTube.temperatureC.toFixed(1)}°C
+                  </strong>
+                  <span aria-hidden="true" className="text-stone-600">·</span>
+                  <span className="text-stone-300">
+                    {isLevel2 && !elevation.puzzleSolved
+                      ? 'Atm Unsurveyed'
+                      : `${barometric.atmosphericPressureKpa.toFixed(1)} kPa`}
+                  </span>
+                  <span aria-hidden="true" className="text-stone-600">·</span>
+                  <span className="text-sky-300">
+                    {Math.round(barometric.reservoirMl)} mL
+                  </span>
+                  <span aria-hidden="true" className="text-stone-600">·</span>
+                  <span className={barometric.allTubesBoiling ? 'text-amber-300' : 'text-stone-300'}>
+                    Boil {barometric.boilingTubeCount}/3
+                  </span>
+                </div>
 
-            <span aria-hidden="true" className="text-stone-700 hidden xl:inline">|</span>
+                <span aria-hidden="true" className="text-stone-700 hidden xl:inline">|</span>
 
-            {/* Elevation Calculation Telemetry */}
-            <div
-              className="flex items-center gap-1.5 font-mono-tabular"
-              title="Blacksmith Workbench Elevation Calculation Stage, Estimate, and Accuracy."
-            >
-              <span className="text-stone-400">Elev</span>
-              <strong
-                className={
-                  elevation.puzzleSolved
-                    ? 'text-emerald-300'
-                    : elevation.estimatedElevationM !== null
-                      ? 'text-amber-300'
-                      : 'text-stone-300'
-                }
-              >
-                {elevation.estimatedElevationM !== null
-                  ? `${Math.round(elevation.estimatedElevationM)} m`
-                  : 'Unsurveyed'}
-              </strong>
-              <span aria-hidden="true" className="text-stone-600">·</span>
-              <span
-                className={
-                  elevation.accuracyAssessment
-                    ? elevation.accuracyAssessment.passed
-                      ? 'text-emerald-300'
-                      : 'text-red-300'
-                    : 'text-stone-400'
-                }
-              >
-                {elevation.accuracyAssessment
-                  ? elevation.accuracyAssessment.label
-                  : `Stage ${elevation.stageIndex}/6`}
-              </span>
-            </div>
+                {/* Hypsometer Calibration Telemetry */}
+                <div
+                  className="flex items-center gap-1.5 font-mono-tabular"
+                  title="Hypsometer Calibration Status, Corrected Reading, and Scientific Tube Recordings."
+                >
+                  <span className="text-stone-400">Hypso</span>
+                  <strong
+                    className={
+                      hypsometer.analysisCompleted
+                        ? 'text-emerald-300'
+                        : hypsometer.calibrationConfirmed
+                          ? 'text-amber-300'
+                          : hypsometer.calibrationStatus === 'invalidated'
+                            ? 'text-red-400'
+                            : 'text-stone-200'
+                    }
+                  >
+                    {hypsometer.correctedReadingC.toFixed(1)}°C
+                  </strong>
+                  <span aria-hidden="true" className="text-stone-600">·</span>
+                  <span className={hypsometer.calibrationConfirmed ? 'text-amber-200' : 'text-stone-400'}>
+                    {hypsometer.calibrationConfirmed ? 'Cal OK' : hypsometer.calibrationStatusLabel}
+                  </span>
+                  <span aria-hidden="true" className="text-stone-600">·</span>
+                  <span className={hypsometer.allThreeTubesRecorded ? 'text-emerald-300' : 'text-stone-300'}>
+                    {hypsometer.recordedCount}/3
+                  </span>
+                </div>
+
+                <span aria-hidden="true" className="text-stone-700 hidden xl:inline">|</span>
+
+                {/* Elevation Calculation Telemetry */}
+                <div
+                  className="flex items-center gap-1.5 font-mono-tabular"
+                  title="Blacksmith Workbench Elevation Calculation Stage, Estimate, and Accuracy."
+                >
+                  <span className="text-stone-400">Elev</span>
+                  <strong
+                    className={
+                      elevation.puzzleSolved
+                        ? 'text-emerald-300'
+                        : elevation.estimatedElevationM !== null
+                          ? 'text-amber-300'
+                          : 'text-stone-300'
+                    }
+                  >
+                    {elevation.estimatedElevationM !== null
+                      ? `${Math.round(elevation.estimatedElevationM)} m`
+                      : 'Unsurveyed'}
+                  </strong>
+                  <span aria-hidden="true" className="text-stone-600">·</span>
+                  <span
+                    className={
+                      elevation.accuracyAssessment
+                        ? elevation.accuracyAssessment.passed
+                          ? 'text-emerald-300'
+                          : 'text-red-300'
+                        : 'text-stone-400'
+                    }
+                  >
+                    {elevation.accuracyAssessment
+                      ? elevation.accuracyAssessment.label
+                      : `Stage ${elevation.stageIndex}/6`}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
 
-          <div className="pointer-events-auto flex items-center gap-1.5">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setCompactHud((prev) => !prev);
+              }}
+              onMouseEnter={onButtonHover}
+              aria-pressed={compactHud}
+              title="Toggle between Compact and Full HUD telemetry chips"
+              className="min-h-[36px] px-2.5 py-1 bg-[#14110F]/92 hover:bg-[#231D19] border border-stone-700/90 hover:border-[#C5A059]/70 text-stone-200 text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+            >
+              {compactHud ? 'Full HUD' : 'Compact HUD'}
+            </button>
             {((!isLevel2 && levelCompletion.result) || (isLevel2 && levelCompletion.level2Result)) && (
               <button
                 type="button"
@@ -1070,13 +1134,29 @@ export function ForgeOverlay({
             >
               <span className="font-mono-tabular uppercase font-bold tracking-wider">
                 {heat.activeWarning.severity === 'critical'
-                  ? 'Critical'
+                  ? '[CRIT] Critical'
                   : heat.activeWarning.severity === 'success'
-                    ? 'Calibrated'
-                    : 'Warning'}
+                    ? '[OK] Calibrated'
+                    : '[WARN] Warning'}
               </span>
               <span aria-hidden="true" className="text-stone-500">·</span>
               <span>{heat.activeWarning.message}</span>
+            </div>
+          )}
+
+          {objectiveBanner && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`px-3 py-1 border border-emerald-500/75 bg-[#102116]/94 text-emerald-200 text-xs flex items-center gap-2 ${
+                reducedMotion ? '' : 'animate-eh-panel'
+              }`}
+            >
+              <span className="font-mono-tabular uppercase font-bold tracking-wider text-emerald-300">
+                [OK] Step Advanced
+              </span>
+              <span aria-hidden="true" className="text-emerald-700">·</span>
+              <span>{objectiveBanner}</span>
             </div>
           )}
         </div>
@@ -1230,6 +1310,18 @@ export function ForgeOverlay({
         />
       )}
 
+      {/* Pressure Gauge Control Panel (opened by pressing E near manifold gauge) */}
+      {pressureGaugePanelOpen && !isPaused && !showLevelIntro && !completionScreenOpen && (
+        <PressureGaugePanel
+          barometric={barometric}
+          hypsometer={hypsometer}
+          elevation={elevation}
+          isInRange={isPressureGaugeInRange}
+          onClose={onClosePressureGaugePanel}
+          onButtonHover={onButtonHover}
+        />
+      )}
+
       {/* Mountain Weather Station Panel (Level 2 alpine wind & frost telemetry) */}
       {weatherStationPanelOpen && !isPaused && !showLevelIntro && !completionScreenOpen && (
         <MountainWeatherPanel
@@ -1256,7 +1348,7 @@ export function ForgeOverlay({
         aria-label="Equipment Information Panel"
         className="pointer-events-auto bg-[#110E0C]/92 border border-[#8C6239]/65 px-4 py-2.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
       >
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 w-full flex-1 space-y-1">
           {interactionMessage ? (
             <div className="space-y-0.5">
               <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -1265,7 +1357,7 @@ export function ForgeOverlay({
                 <span className="text-stone-200">{interactionMessage}</span>
               </div>
               {selectedStation && (
-                <p className="text-xs text-stone-400 leading-snug truncate">
+                <p className="text-xs text-stone-400 leading-snug whitespace-normal break-words">
                   {selectedStation.label} ({formatSelectedStatus()}) ·{' '}
                   {renderStationLiveSummary(selectedStation.id, isSelectedInRange) ??
                     selectedMeta?.purpose ??
@@ -1288,7 +1380,7 @@ export function ForgeOverlay({
                   {selectedMeta?.availabilityNote ?? selectedStation.plannedMechanicsNote}
                 </span>
               </div>
-              <p className="text-xs text-stone-300 leading-snug truncate sm:whitespace-normal">
+              <p className="text-xs text-stone-300 leading-snug whitespace-normal break-words">
                 {renderStationLiveSummary(selectedStation.id, isSelectedInRange) ?? (
                   <>
                     {selectedStation.description}{' '}
@@ -1327,7 +1419,9 @@ export function ForgeOverlay({
                               ? 'Press E to Calibrate Hypsometer'
                               : nearbyStation.id === 'blacksmith-workbench'
                                 ? 'Press E to Open Elevation Station'
-                                : nearbyStation.id === 'mountain-weather-station'
+                                : nearbyStation.id === 'pressure-gauge'
+                                  ? 'Press E to Inspect Pressure Gauge'
+                                  : nearbyStation.id === 'mountain-weather-station'
                                   ? 'Press E to Inspect Weather Telemetry'
                                   : nearbyStation.id === 'wind-shield-control'
                                     ? 'Press E to Adjust Wind Shield'
@@ -1342,7 +1436,7 @@ export function ForgeOverlay({
                   </>
                 )}
               </div>
-              <p className="text-xs text-stone-400 leading-snug truncate">
+              <p className="text-xs text-stone-400 leading-snug whitespace-normal break-words">
                 {renderStationLiveSummary(nearbyStation.id, true) ??
                   `Purpose: ${nearbyMeta?.purpose ?? nearbyStation.shortRole} · ${nearbyMeta?.availabilityNote ?? nearbyStation.plannedMechanicsNote}`}
               </p>
@@ -1552,6 +1646,7 @@ export function ForgeOverlay({
         <div className="pointer-events-none absolute top-16 right-4 z-40 max-w-sm w-full flex justify-end">
           <AchievementNotification
             achievement={activeAchievementToast}
+            queuedCount={queuedAchievementCount}
             reducedMotion={reducedMotion}
             onDismiss={onDismissAchievementToast}
           />

@@ -76,9 +76,10 @@ const STATION_METADATA: Record<
     archetype: 'mechanical_valve',
   },
   'pressure-gauge': {
-    purpose: 'Indicates manifold steam pressure along the overhead copper conduit.',
-    availability: 'unavailable',
-    availabilityNote: 'Inspectable manifold gauge — summit barometric survey proceeds in later phases.',
+    purpose: 'Monitors manifold conduit readiness and displays validated atmospheric pressure after your elevation survey is submitted.',
+    availability: 'operational',
+    availabilityNote:
+      'Operational — press E nearby to inspect Manifold Status (validated pressure unlocks upon survey submission).',
     archetype: 'calibration_node',
   },
   'hypsometer-instrument': {

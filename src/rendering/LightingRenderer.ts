@@ -1,6 +1,7 @@
 import { FORGE_PALETTE } from '../assets/ForgePalette';
 import { hexToRgba } from '../utils/color';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../utils/constants';
+import { GraphicsQualityPreset, getGraphicsQualityProfile } from './GraphicsQualityManager';
 
 export class LightingRenderer {
   public renderHearthLighting(
@@ -58,7 +59,12 @@ export class LightingRenderer {
     ctx: CanvasRenderingContext2D,
     elapsedTime: number,
     reducedMotion: boolean,
+    quality: GraphicsQualityPreset = 'high',
   ): void {
+    const profile = getGraphicsQualityProfile(quality, reducedMotion);
+    if (!profile.enableDynamicLightShafts) {
+      return;
+    }
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
 
@@ -106,6 +112,55 @@ export class LightingRenderer {
     if (scrimAlpha > 0) {
       ctx.fillStyle = `rgba(9, 8, 7, ${scrimAlpha})`;
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    }
+
+    ctx.restore();
+  }
+
+  public renderHeatShimmerAndShadows(
+    ctx: CanvasRenderingContext2D,
+    hearthX: number,
+    hearthY: number,
+    intensity: number,
+    elapsedTime: number,
+    reducedMotion: boolean,
+    quality: GraphicsQualityPreset = 'high',
+  ): void {
+    const profile = getGraphicsQualityProfile(quality, reducedMotion);
+    ctx.save();
+
+    if (profile.enableMovingShadows) {
+      const sway = reducedMotion ? 0 : Math.sin(elapsedTime * 3.1) * 8 * intensity;
+      ctx.fillStyle = `rgba(4, 4, 4, ${(0.18 + 0.16 * intensity).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(735 + sway, 600, 180, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(1055 + sway * 1.1, 600, 96, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (profile.enableHeatShimmer && intensity > 0.38) {
+      ctx.globalCompositeOperation = 'screen';
+      const shimmerAlpha = (intensity - 0.35) * 0.085;
+      for (let band = 0; band < 3; band++) {
+        const waveX = Math.sin(elapsedTime * 3.8 + band * 1.9) * 9;
+        const bandY = hearthY - 95 - band * 34;
+        const grad = ctx.createRadialGradient(
+          hearthX + waveX,
+          bandY,
+          8,
+          hearthX + waveX,
+          bandY,
+          78,
+        );
+        grad.addColorStop(0, `rgba(255, 198, 120, ${shimmerAlpha.toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(255, 179, 71, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(hearthX + waveX, bandY, 78, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();

@@ -2,6 +2,8 @@ import { AirflowBand } from '../heat/AirflowConfiguration';
 import { FurnaceOperatingState } from '../heat/FurnaceState';
 import { clamp } from '../utils/math';
 import { createDefaultSettings, GameSettings } from '../utils/storage';
+import { MusicManager, MusicSnapshot, MusicTrackId } from './MusicManager';
+import { SoundEffectRegistry } from './SoundEffectRegistry';
 
 export class AudioManager {
   private context: AudioContext | null = null;
@@ -9,6 +11,9 @@ export class AudioManager {
   private ambientGain: GainNode | null = null;
   private ambientFilter: BiquadFilterNode | null = null;
   private ambientSource: AudioBufferSourceNode | null = null;
+  private readonly music = new MusicManager();
+  private readonly sfxRegistry = new SoundEffectRegistry();
+  private desiredMusicTrack: MusicTrackId = 'main_menu';
   private gearIntervalId: number | null = null;
   private crackleIntervalId: number | null = null;
   private settings: GameSettings = createDefaultSettings();
@@ -43,6 +48,28 @@ export class AudioManager {
   public applySettings(nextSettings: GameSettings): void {
     this.settings = { ...nextSettings };
     this.syncVolumes();
+  }
+
+  public setMusicTrack(track: MusicTrackId): void {
+    this.desiredMusicTrack = track;
+    this.music.setBaseTrack(track);
+  }
+
+  public playMusicStinger(track: 'experiment_complete' | 'level_complete'): void {
+    this.unlock();
+    this.music.playStinger(track);
+  }
+
+  public getMusicSnapshot(): MusicSnapshot {
+    return this.music.getSnapshot();
+  }
+
+  public previewAudioSettings(): void {
+    this.unlock();
+    this.playCalibrationStandardVerify();
+    if (!this.settings.muted && this.settings.musicVolume > 0) {
+      this.music.playStinger('experiment_complete');
+    }
   }
 
   public setSimulationState(inForge: boolean, paused: boolean): void {
@@ -131,6 +158,8 @@ export class AudioManager {
         this.ambientGain.connect(this.masterGain);
         this.windGain.connect(this.masterGain);
         this.masterGain.connect(this.context.destination);
+        this.music.attach(this.context, this.masterGain);
+        this.music.setBaseTrack(this.desiredMusicTrack);
         this.syncVolumes();
       } catch {
         this.context = null;
@@ -139,7 +168,12 @@ export class AudioManager {
     }
 
     if (this.context.state === 'suspended') {
-      void this.context.resume().catch(() => undefined);
+      void this.context.resume().then(() => {
+        this.music.start();
+        this.syncVolumes();
+      }).catch(() => undefined);
+    } else {
+      this.music.start();
     }
 
     if (!this.isAmbientRunning) {
@@ -170,9 +204,10 @@ export class AudioManager {
     }
 
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (nowMs - this.lastHoverAtMs < 45) {
+    if (!this.sfxRegistry.canPlay('ui_hover', nowMs)) {
       return;
     }
+    this.sfxRegistry.recordPlayed('ui_hover', 0.04, nowMs);
     this.lastHoverAtMs = nowMs;
 
     const now = this.context.currentTime;
@@ -304,24 +339,27 @@ export class AudioManager {
   }
 
   public playFootstep(): void {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (
       !this.context ||
       !this.masterGain ||
       this.settings.muted ||
       this.simulationPaused ||
-      this.settings.sfxVolume <= 0
+      this.settings.sfxVolume <= 0 ||
+      !this.sfxRegistry.canPlay('footstep', nowMs)
     ) {
       return;
     }
+    this.sfxRegistry.recordPlayed('footstep', 0.06, nowMs);
 
     const now = this.context.currentTime;
     const osc = this.context.createOscillator();
     const gain = this.context.createGain();
-    const pitchJitter = 92 + Math.random() * 24;
+    const pitchJitter = (this.isAlpineLevel ? 115 : 92) + Math.random() * 24;
 
     osc.type = 'sine';
     osc.frequency.setValueAtTime(pitchJitter, now);
-    osc.frequency.exponentialRampToValueAtTime(48, now + 0.045);
+    osc.frequency.exponentialRampToValueAtTime(this.isAlpineLevel ? 64 : 48, now + 0.045);
 
     const peak = clamp(this.settings.sfxVolume * 0.045, 0, 0.09);
     gain.gain.setValueAtTime(0.0005, now);
@@ -1994,12 +2032,13 @@ export class AudioManager {
   private syncVolumes(): void {
     if (!this.context || !this.masterGain || !this.ambientGain) return;
     const now = this.context.currentTime;
-    const master = this.settings.muted || this.simulationPaused ? 0 : clamp(this.settings.masterVolume, 0, 1);
+    const master = this.settings.muted ? 0 : clamp(this.settings.masterVolume, 0, 1);
+    const ambientChannel = clamp(this.settings.ambientVolume ?? this.settings.sfxVolume, 0, 1);
     const airRatio = clamp(this.effectiveAirflowPct / 100, 0, 1);
     const airflowAmp = this.inForgeScene ? 0.72 + airRatio * 0.68 : 1.0;
     const stateScale =
       !this.inForgeScene
-        ? 1.0
+        ? 0.45
         : this.furnaceState === 'cold'
           ? 0.22 + airRatio * 0.18
           : this.furnaceState === 'cooling' || this.furnaceState === 'fuel_depleted'
@@ -2007,7 +2046,9 @@ export class AudioManager {
             : this.furnaceState === 'overheating'
               ? 1.45
               : 0.65 + this.furnaceHeatNorm * 0.75;
-    const ambient = clamp(this.settings.sfxVolume * 0.12 * stateScale * airflowAmp, 0, 0.34);
+    const ambient = this.simulationPaused
+      ? 0
+      : clamp(ambientChannel * 0.14 * stateScale * airflowAmp, 0, 0.34);
 
     if (this.ambientFilter) {
       const targetCutoff = this.inForgeScene
@@ -2018,20 +2059,34 @@ export class AudioManager {
 
     if (this.windGain && this.windFilter) {
       const windNorm = clamp(this.windIntensityPct / 100, 0, 1);
-      const alpineActive = this.inForgeScene && this.isAlpineLevel && !this.simulationPaused && !this.settings.muted;
+      const alpineActive =
+        this.inForgeScene && this.isAlpineLevel && !this.simulationPaused && !this.settings.muted;
       const windLevel = alpineActive
-        ? clamp(this.settings.sfxVolume * (0.04 + windNorm * 0.13 + (this.windGustActive ? 0.06 : 0)), 0, 0.26)
+        ? clamp(
+            ambientChannel * (0.04 + windNorm * 0.13 + (this.windGustActive ? 0.06 : 0)),
+            0,
+            0.26,
+          )
         : 0;
       const windCutoff = 240 + windNorm * 440 + (this.windGustActive ? 190 : 0);
       this.windGain.gain.setTargetAtTime(windLevel, now, 0.12);
       this.windFilter.frequency.setTargetAtTime(windCutoff, now, 0.12);
     }
 
+    this.music.setVolumes({
+      masterVolume: this.settings.masterVolume,
+      musicVolume: this.settings.musicVolume,
+      muted: this.settings.muted,
+      paused: this.simulationPaused,
+    });
+
     this.masterGain.gain.setTargetAtTime(master, now, 0.03);
     this.ambientGain.gain.setTargetAtTime(ambient, now, 0.08);
   }
 
   public destroy(): void {
+    this.music.stop();
+    this.sfxRegistry.reset();
     if (this.gearIntervalId !== null && typeof window !== 'undefined') {
       window.clearInterval(this.gearIntervalId);
       this.gearIntervalId = null;

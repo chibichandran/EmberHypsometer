@@ -67,6 +67,7 @@ export class HighRidgeHearthScene implements BaseScene {
   private dustTimer = 0;
   private ashTimer = 0;
   private snowTimer = 0;
+  private frostTimer = 0;
   private windStreakTimer = 0;
   private smokeTimer = 0;
   private density: ParticleDensity = 'high';
@@ -159,6 +160,15 @@ export class HighRidgeHearthScene implements BaseScene {
   public triggerGearLubricationVisual(): void {
     this.gearPlaceholder.triggerLubricationPulse();
     this.interactionFeedbackPulse = 1;
+  }
+
+  public triggerCelebrationBurst(
+    x: number,
+    y: number,
+    accentColor: string = FORGE_PALETTE.glacierBlue,
+  ): void {
+    const count = this.density === 'low' ? 6 : this.density === 'medium' ? 12 : 18;
+    this.atmospheric.spawnCelebrationBurst(x, y, count, accentColor);
   }
 
   public onEnter(): void {
@@ -286,7 +296,13 @@ export class HighRidgeHearthScene implements BaseScene {
       this.bellows.update(dt, elapsed, reducedMotion);
     }
     this.charcoalStorage.update(dt, elapsed);
-    this.pipeAssembly.update(dt, elapsed, reducedMotion, barometricSnapshot);
+    this.pipeAssembly.update(
+      dt,
+      elapsed,
+      reducedMotion,
+      barometricSnapshot,
+      elevationSnapshot,
+    );
     this.workbench.update(dt, elapsed, reducedMotion, hypsometerSnapshot, elevationSnapshot);
     this.gearPlaceholder.update(dt, elapsed, reducedMotion, mechanicalSnapshot);
 
@@ -484,6 +500,17 @@ export class HighRidgeHearthScene implements BaseScene {
       this.atmospheric.spawnSnow(windDirectionSign, windIntensityPct, snowfallIntensity);
     }
 
+    if (particleDensity !== 'low') {
+      const frostInterval = particleDensity === 'high' ? 0.28 : 0.55;
+      this.frostTimer += dt;
+      while (this.frostTimer >= frostInterval) {
+        this.frostTimer -= frostInterval;
+        this.atmospheric.spawnFrost(windDirectionSign, windIntensityPct);
+      }
+    } else {
+      this.frostTimer = 0;
+    }
+
     if (gustActive || windIntensityPct >= 58) {
       const streakInterval = Math.max(0.14, (gustActive ? 0.24 : 0.48) * densityScale);
       this.windStreakTimer += dt;
@@ -614,6 +641,16 @@ export class HighRidgeHearthScene implements BaseScene {
     });
 
     // 5. Cold-blue alpine lighting + warm hearth contrast + snow/embers/wind streaks
+    const qualityPreset = renderer.qualityManager.getPreset();
+    renderer.lighting.renderHeatShimmerAndShadows(
+      ctx,
+      center.x,
+      center.y,
+      hearthIntensity,
+      this.elapsedTime,
+      this.reducedMotion,
+      qualityPreset,
+    );
     renderer.lighting.renderAlpineRidgeLighting(
       ctx,
       center.x,
@@ -658,6 +695,8 @@ export class HighRidgeHearthScene implements BaseScene {
           return ` · [E] Calibrate Hypsometer (${this.latestHypsometer?.operatingStateLabel ?? 'Uncalibrated'})`;
         case 'blacksmith-workbench':
           return ` · [E] Scientific Workbench (${this.latestElevation?.stageLabel ?? 'Survey Ready'})`;
+        case 'pressure-gauge':
+          return ` · [E] Pressure Gauge (${this.latestElevation?.puzzleSolved && this.latestElevation.calculatedPressureKpa !== null ? `${this.latestElevation.calculatedPressureKpa.toFixed(1)} kPa` : 'Awaiting Survey'})`;
         default:
           return ` · [E] Furnace Controls (${Math.round(this.latestHeat?.temperatureC ?? -10)}°C)`;
       }

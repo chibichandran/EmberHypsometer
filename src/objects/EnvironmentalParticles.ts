@@ -4,7 +4,15 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../utils/constants';
 import { clamp, randomRange } from '../utils/math';
 import { ParticleDensity } from '../utils/storage';
 
-export type AtmosphericParticleKind = 'spark' | 'dust' | 'ash' | 'snow' | 'wind_streak';
+export type AtmosphericParticleKind =
+  | 'spark'
+  | 'dust'
+  | 'ash'
+  | 'snow'
+  | 'wind_streak'
+  | 'frost'
+  | 'celebration'
+  | 'steam';
 
 export interface AtmosphericParticle {
   active: boolean;
@@ -18,6 +26,7 @@ export interface AtmosphericParticle {
   lifetime: number;
   phase: number;
   alpha: number;
+  color?: string;
 }
 
 export class EnvironmentalParticlePool {
@@ -129,6 +138,71 @@ export class EnvironmentalParticlePool {
     return true;
   }
 
+  public spawnFrost(windDirectionSign: number, windIntensityPct: number): boolean {
+    const slot = this.acquire();
+    if (!slot) return false;
+    const dir = windDirectionSign >= 0 ? 1 : -1;
+    const windRatio = clamp(windIntensityPct / 100, 0.1, 1);
+    slot.kind = 'frost';
+    slot.x = randomRange(40, LOGICAL_WIDTH - 40);
+    slot.y = randomRange(110, 565);
+    slot.vx = dir * (10 + windRatio * 34) + randomRange(-8, 8);
+    slot.vy = randomRange(-6, 12);
+    slot.size = randomRange(1.2, 2.5);
+    slot.age = 0;
+    slot.lifetime = randomRange(2.2, 4.4);
+    slot.phase = randomRange(0, Math.PI * 2);
+    slot.alpha = randomRange(0.22, 0.55);
+    slot.color = FORGE_PALETTE.frostWhite;
+    return true;
+  }
+
+  public spawnSteam(x: number, y: number, windDriftX = 0): boolean {
+    const slot = this.acquire();
+    if (!slot) return false;
+    slot.kind = 'steam';
+    slot.x = x + randomRange(-8, 8);
+    slot.y = y;
+    slot.vx = windDriftX + randomRange(-6, 6);
+    slot.vy = randomRange(-32, -18);
+    slot.size = randomRange(3.2, 6.2);
+    slot.age = 0;
+    slot.lifetime = randomRange(1.0, 2.1);
+    slot.phase = randomRange(0, Math.PI * 2);
+    slot.alpha = randomRange(0.18, 0.36);
+    slot.color = FORGE_PALETTE.frostWhite;
+    return true;
+  }
+
+  public spawnCelebrationBurst(
+    x: number,
+    y: number,
+    count = 14,
+    accentColor: string = FORGE_PALETTE.emberHot,
+  ): number {
+    const capped = Math.min(20, Math.max(1, Math.floor(count)));
+    let spawned = 0;
+    for (let i = 0; i < capped; i++) {
+      const slot = this.acquire();
+      if (!slot) break;
+      const angle = (i / capped) * Math.PI * 2 + randomRange(-0.2, 0.2);
+      const speed = randomRange(45, 135);
+      slot.kind = 'celebration';
+      slot.x = x;
+      slot.y = y;
+      slot.vx = Math.cos(angle) * speed;
+      slot.vy = Math.sin(angle) * speed - 48;
+      slot.size = randomRange(1.8, 3.4);
+      slot.age = 0;
+      slot.lifetime = randomRange(0.75, 1.35);
+      slot.phase = randomRange(0, Math.PI * 2);
+      slot.alpha = randomRange(0.75, 1.0);
+      slot.color = i % 3 === 0 ? FORGE_PALETTE.hearthWhite : i % 2 === 0 ? accentColor : FORGE_PALETTE.brassAntique;
+      spawned += 1;
+    }
+    return spawned;
+  }
+
   private acquire(): AtmosphericParticle | null {
     for (let i = 0; i < this.particles.length; i++) {
       if (!this.particles[i].active) {
@@ -185,6 +259,26 @@ export class EnvironmentalParticlePool {
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(p.x - Math.sign(p.vx) * p.size, p.y - p.vy * 0.08);
         ctx.stroke();
+      } else if (p.kind === 'frost') {
+        const twinkle = 0.72 + Math.sin(p.age * 5 + p.phase) * 0.28;
+        ctx.fillStyle = hexToRgba(p.color ?? FORGE_PALETTE.frostWhite, alpha * twinkle);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'steam') {
+        const expand = 1 + t * 0.85;
+        ctx.fillStyle = hexToRgba(p.color ?? FORGE_PALETTE.frostWhite, alpha);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * expand, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'celebration') {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = hexToRgba(p.color ?? FORGE_PALETTE.emberHot, alpha);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       } else {
         ctx.fillStyle = hexToRgba(FORGE_PALETTE.ashFlake, alpha);
         ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.35, p.size, p.size * 0.7);

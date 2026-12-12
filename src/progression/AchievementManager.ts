@@ -109,6 +109,10 @@ export class AchievementManager {
     return this.pendingNotifications.length > 0 ? this.pendingNotifications[0] : null;
   }
 
+  public getPendingNotificationCount(): number {
+    return this.pendingNotifications.length;
+  }
+
   public dismissCurrentNotification(): void {
     if (this.pendingNotifications.length > 0) {
       this.pendingNotifications.shift();

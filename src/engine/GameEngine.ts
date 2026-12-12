@@ -35,6 +35,7 @@ import {
 import { GameLoop } from './GameLoop';
 import { GameStateManager } from './GameStateManager';
 import { SceneManager } from './SceneManager';
+import { SceneTransitionController } from './SceneTransitionController';
 import { EngineListener, EngineSnapshot, SceneId } from './types';
 
 export class GameEngine {
@@ -51,6 +52,7 @@ export class GameEngine {
   private readonly audio: AudioManager;
   private readonly heatSystem: HeatSystem;
   private readonly endingSequence: EndingSequenceController;
+  private readonly sceneTransition = new SceneTransitionController();
   private readonly loop: GameLoop;
 
   private readonly listeners: Set<EngineListener> = new Set();
@@ -78,8 +80,10 @@ export class GameEngine {
   private barometricPanelOpen = false;
   private hypsometerPanelOpen = false;
   private elevationPanelOpen = false;
+  private pressureGaugePanelOpen = false;
   private weatherStationPanelOpen = false;
   private windShieldPanelOpen = false;
+  private pendingStartFromIntro = false;
   private completionScreenOpen = false;
   private lastNotifiedAchievementId: string | null = null;
   private autoSaveElapsed = 0;
@@ -109,6 +113,11 @@ export class GameEngine {
 
     this.settings = loadSettings();
     this.audio.applySettings(this.settings);
+    this.audio.setMusicTrack('main_menu');
+    this.renderer.qualityManager.configure(
+      this.settings.graphicsQuality,
+      this.settings.reducedMotion,
+    );
     this.refreshSaveInspection();
     if (this.saveData?.progressionState) {
       this.heatSystem.progression.restore({
@@ -180,6 +189,7 @@ export class GameEngine {
     this.barometricPanelOpen = false;
     this.hypsometerPanelOpen = false;
     this.elevationPanelOpen = false;
+    this.pressureGaugePanelOpen = false;
     this.weatherStationPanelOpen = false;
     this.windShieldPanelOpen = false;
   }
@@ -395,6 +405,8 @@ export class GameEngine {
     );
     const endingSequence = this.endingSequence.getSnapshot();
     const activeAchievementToast = this.heatSystem.progression.achievements.peekNotification();
+    const queuedAchievementCount =
+      this.heatSystem.progression.achievements.getPendingNotificationCount();
 
     return {
       gameState: this.stateManager.getState(),
@@ -423,14 +435,17 @@ export class GameEngine {
       endingSequence,
       completionScreenOpen: this.completionScreenOpen,
       activeAchievementToast,
+      queuedAchievementCount,
       furnacePanelOpen: this.furnacePanelOpen,
       bellowsPanelOpen: this.bellowsPanelOpen,
       gearPanelOpen: this.gearPanelOpen,
       barometricPanelOpen: this.barometricPanelOpen,
       hypsometerPanelOpen: this.hypsometerPanelOpen,
       elevationPanelOpen: this.elevationPanelOpen,
+      pressureGaugePanelOpen: this.pressureGaugePanelOpen,
       weatherStationPanelOpen: this.weatherStationPanelOpen,
       windShieldPanelOpen: this.windShieldPanelOpen,
+      sceneTransition: this.sceneTransition.getSnapshot(),
       debugEnabled: this.debugEnabled,
       fps: Math.round(this.fps),
       hasSaveData: this.saveData !== null,
@@ -510,6 +525,9 @@ export class GameEngine {
     if (stationId !== 'blacksmith-workbench' && this.elevationPanelOpen) {
       this.elevationPanelOpen = false;
     }
+    if (stationId !== 'pressure-gauge' && this.pressureGaugePanelOpen) {
+      this.pressureGaugePanelOpen = false;
+    }
     if (stationId !== 'mountain-weather-station' && this.weatherStationPanelOpen) {
       this.weatherStationPanelOpen = false;
     }
@@ -552,12 +570,50 @@ export class GameEngine {
       this.notify();
       return;
     }
+    if (!this.settings.skipIntroByDefault && !this.settings.introSeen) {
+      this.pendingStartFromIntro = true;
+      this.stateManager.setState('CINEMATIC_INTRO');
+      this.audio.setMusicTrack('campaign_ending');
+      this.notify();
+      return;
+    }
     this.startLevelSession(PLAYABLE_LEVELS[0].id, true, []);
   }
 
   public confirmNewGame(): void {
     this.audio.playUiClick();
+    if (!this.settings.skipIntroByDefault && !this.settings.introSeen) {
+      this.pendingStartFromIntro = true;
+      this.stateManager.setState('CINEMATIC_INTRO');
+      this.audio.setMusicTrack('campaign_ending');
+      this.notify();
+      return;
+    }
     this.startLevelSession(PLAYABLE_LEVELS[0].id, true, []);
+  }
+
+  public openCinematicIntro(): void {
+    this.audio.playUiClick();
+    this.pendingStartFromIntro = false;
+    this.stateManager.setState('CINEMATIC_INTRO');
+    this.audio.setMusicTrack('campaign_ending');
+    this.notify();
+  }
+
+  public finishCinematicIntro(): void {
+    this.audio.playUiClick();
+    const shouldStartNewGame = this.pendingStartFromIntro;
+    this.pendingStartFromIntro = false;
+    if (!this.settings.introSeen) {
+      this.updateSettings({ introSeen: true });
+    }
+    if (shouldStartNewGame) {
+      this.startLevelSession(PLAYABLE_LEVELS[0].id, true, []);
+      return;
+    }
+    this.audio.setMusicTrack('main_menu');
+    this.stateManager.closeOverlay();
+    this.notify();
   }
 
   public continueGame(): void {
@@ -608,7 +664,14 @@ export class GameEngine {
     this.completionScreenOpen = false;
     this.syncAllLoopingAudio();
 
+    this.sceneTransition.trigger(
+      this.activeLevelId === LEVEL_2_ID ? 'High Ridge Hearth' : 'Foothill Forge',
+      this.settings.reducedMotion,
+    );
     this.stateManager.setState('FORGE_PREVIEW');
+    this.audio.setMusicTrack(
+      this.activeLevelId === LEVEL_2_ID ? 'high_ridge_hearth' : 'foothill_forge',
+    );
     this.audio.setSimulationState(true, false);
     this.notify();
   }
@@ -721,7 +784,14 @@ export class GameEngine {
     this.saveData = freshSave;
     this.corruptedSaveDetected = false;
 
+    this.sceneTransition.trigger(
+      levelId === LEVEL_2_ID ? 'Level 2: High Ridge Hearth' : 'Level 1: Foothill Forge',
+      this.settings.reducedMotion,
+    );
     this.stateManager.setState('FORGE_PREVIEW');
+    this.audio.setMusicTrack(
+      levelId === LEVEL_2_ID ? 'high_ridge_hearth' : 'foothill_forge',
+    );
     this.audio.setSimulationState(true, false);
     this.notify();
   }
@@ -770,7 +840,9 @@ export class GameEngine {
   public returnFromExit(): void {
     this.audio.playUiClick();
     this.sceneManager.switchTo('menu-preview');
+    this.sceneTransition.trigger(null, this.settings.reducedMotion);
     this.stateManager.setState('MAIN_MENU');
+    this.audio.setMusicTrack('main_menu');
     this.audio.setSimulationState(false, false);
     this.notify();
   }
@@ -853,8 +925,10 @@ export class GameEngine {
       });
     }
     this.sceneManager.switchTo('menu-preview');
+    this.sceneTransition.trigger(null, this.settings.reducedMotion);
     this.stateManager.setState('MAIN_MENU');
     this.stateManager.setState('LEVEL_SELECT');
+    this.audio.setMusicTrack('main_menu');
     this.audio.setSimulationState(false, false);
     this.audio.setMechanicalAudioState(false, false, 0, false);
     this.audio.setBarometricAudioState(0, 0);
@@ -891,7 +965,9 @@ export class GameEngine {
       }
     }
     this.sceneManager.switchTo('menu-preview');
+    this.sceneTransition.trigger(null, this.settings.reducedMotion);
     this.stateManager.setState('MAIN_MENU');
+    this.audio.setMusicTrack('main_menu');
     this.audio.setSimulationState(false, false);
     this.audio.setMechanicalAudioState(false, false, 0, false);
     this.audio.setBarometricAudioState(0, 0);
@@ -900,12 +976,22 @@ export class GameEngine {
   }
 
   public updateSettings(partial: Partial<GameSettings>): void {
+    const nextQuality = partial.graphicsQuality ?? this.settings.graphicsQuality;
+    const nextDensity =
+      partial.particleDensity ??
+      (partial.graphicsQuality !== undefined ? partial.graphicsQuality : this.settings.particleDensity);
     this.settings = {
       ...this.settings,
       ...partial,
+      graphicsQuality: nextQuality,
+      particleDensity: nextDensity,
     };
     saveSettings(this.settings);
     this.audio.applySettings(this.settings);
+    this.renderer.qualityManager.configure(
+      this.settings.graphicsQuality,
+      this.settings.reducedMotion,
+    );
     this.notify();
   }
 
@@ -914,7 +1000,15 @@ export class GameEngine {
     this.settings = createDefaultSettings();
     saveSettings(this.settings);
     this.audio.applySettings(this.settings);
+    this.renderer.qualityManager.configure(
+      this.settings.graphicsQuality,
+      this.settings.reducedMotion,
+    );
     this.notify();
+  }
+
+  public previewAudioSettings(): void {
+    this.audio.previewAudioSettings();
   }
 
   public toggleMute(): void {
@@ -975,6 +1069,13 @@ export class GameEngine {
   public closeWindShieldPanel(): void {
     if (!this.windShieldPanelOpen) return;
     this.windShieldPanelOpen = false;
+    this.audio.playPanelClose();
+    this.notify();
+  }
+
+  public closePressureGaugePanel(): void {
+    if (!this.pressureGaugePanelOpen) return;
+    this.pressureGaugePanelOpen = false;
     this.audio.playPanelClose();
     this.notify();
   }
@@ -1393,6 +1494,11 @@ export class GameEngine {
       this.audio.playJournalQuillWrite();
       if (res.passed) {
         this.audio.playElevationPuzzleSuccess();
+        this.audio.playMusicStinger('experiment_complete');
+        this.getActiveGameplayScene().triggerCelebrationBurst(
+          this.activeLevelId === LEVEL_2_ID ? 716 : 732,
+          440,
+        );
       } else {
         this.audio.playCalibrationInvalidWarning();
       }
@@ -1507,6 +1613,7 @@ export class GameEngine {
       this.completionScreenOpen = true;
       this.audio.playLevelCompleteVictory();
       this.audio.playLevelUnlock();
+      this.audio.playMusicStinger('level_complete');
       this.persistActivePlayerState();
       this.setTransientMessage(
         `Level 1 Complete — ${res.result.scoreBreakdown.normalizedScore}/100 (${res.result.stars}★)! High Ridge Hearth unlocked!`,
@@ -1665,6 +1772,7 @@ export class GameEngine {
     if (res.ok && res.result) {
       this.elevationPanelOpen = false;
       this.audio.playGameVictoryFinale();
+      this.audio.setMusicTrack('campaign_ending');
       this.persistActivePlayerState();
       this.setTransientMessage(
         `High Ridge Hearth Complete — ${res.result.scoreBreakdown.normalizedScore}/100 (${res.result.stars}★ ${res.result.rankTitle})! Ember Hypsometer Journey Complete!`,
@@ -1761,6 +1869,7 @@ export class GameEngine {
     this.closeAllStationPanels();
     this.endingSequence.reset();
     this.stateManager.setState('GAME_ENDING');
+    this.audio.setMusicTrack('campaign_ending');
     this.audio.setSimulationState(this.isGameplaySceneActive(), true);
     this.audio.playEndingSceneChord(0);
     this.notify();
@@ -1960,8 +2069,10 @@ export class GameEngine {
       }
     }
     this.sceneManager.switchTo('menu-preview');
+    this.sceneTransition.trigger(null, this.settings.reducedMotion);
     this.stateManager.setState('MAIN_MENU');
     this.stateManager.setState('LEVEL_SELECT');
+    this.audio.setMusicTrack('main_menu');
     this.audio.setSimulationState(false, false);
     this.audio.setMechanicalAudioState(false, false, 0, false);
     this.audio.setBarometricAudioState(0, 0);
@@ -2610,6 +2721,29 @@ export class GameEngine {
       return;
     }
 
+    if (stationId === 'pressure-gauge') {
+      if (!scene.isStationInRange('pressure-gauge')) {
+        this.audio.playMechanismBlocked();
+        this.setTransientMessage(
+          'Out of range — approach the overhead Brass Pressure Gauge beneath the copper conduit.',
+        );
+        this.notify();
+        return;
+      }
+      this.selectedStationId = stationId;
+      scene.setSelectedStationId(stationId);
+      const nextOpen = !this.pressureGaugePanelOpen;
+      this.closeAllStationPanels();
+      this.pressureGaugePanelOpen = nextOpen;
+      if (this.pressureGaugePanelOpen) {
+        this.audio.playPanelOpen();
+      } else {
+        this.audio.playPanelClose();
+      }
+      this.notify();
+      return;
+    }
+
     if (stationId === 'wind-shield-control') {
       if (!scene.isStationInRange('wind-shield-control')) {
         this.audio.playMechanismBlocked();
@@ -2651,6 +2785,7 @@ export class GameEngine {
         result.interactable.id === 'barometric-tubes' ||
         result.interactable.id === 'hypsometer-instrument' ||
         result.interactable.id === 'blacksmith-workbench' ||
+        result.interactable.id === 'pressure-gauge' ||
         result.interactable.id === 'mountain-weather-station' ||
         result.interactable.id === 'wind-shield-control')
     ) {
@@ -2679,12 +2814,17 @@ export class GameEngine {
     }
 
     this.handleGlobalShortcuts();
+    if (this.sceneTransition.getSnapshot().active) {
+      this.sceneTransition.update(dt, this.settings.reducedMotion);
+      this.notify();
+    }
 
     if (!this.stateManager.isSimulationPaused()) {
       const canControlPlayer =
         this.stateManager.getState() === 'FORGE_PREVIEW' &&
         !this.showLevelIntro &&
-        !this.completionScreenOpen;
+        !this.completionScreenOpen &&
+        !this.sceneTransition.isBlockingInput();
 
       if (this.interactionMessageTimer > 0) {
         this.interactionMessageTimer = Math.max(0, this.interactionMessageTimer - dt);
@@ -2794,6 +2934,7 @@ export class GameEngine {
             this.barometricPanelOpen ||
             this.hypsometerPanelOpen ||
             this.elevationPanelOpen ||
+            this.pressureGaugePanelOpen ||
             this.weatherStationPanelOpen ||
             this.windShieldPanelOpen ||
             heatEvents.fuelDepletedNow ||
@@ -2854,6 +2995,7 @@ export class GameEngine {
           this.barometricPanelOpen ||
           this.hypsometerPanelOpen ||
           this.elevationPanelOpen ||
+          this.pressureGaugePanelOpen ||
           this.completionScreenOpen,
         selectedStationId: this.selectedStationId,
         heatSnapshot: currentHeatSnapshot,
@@ -2895,6 +3037,9 @@ export class GameEngine {
               }
               if (stationId !== 'blacksmith-workbench' && this.elevationPanelOpen) {
                 this.elevationPanelOpen = false;
+              }
+              if (stationId !== 'pressure-gauge' && this.pressureGaugePanelOpen) {
+                this.pressureGaugePanelOpen = false;
               }
               if (stationId !== 'mountain-weather-station' && this.weatherStationPanelOpen) {
                 this.weatherStationPanelOpen = false;
@@ -2944,6 +3089,10 @@ export class GameEngine {
                 this.elevationPanelOpen = false;
                 this.audio.playPanelClose();
               }
+              if (this.pressureGaugePanelOpen && !eligibleIds.includes('pressure-gauge')) {
+                this.pressureGaugePanelOpen = false;
+                this.audio.playPanelClose();
+              }
               if (
                 this.weatherStationPanelOpen &&
                 !eligibleIds.includes('mountain-weather-station')
@@ -2972,6 +3121,7 @@ export class GameEngine {
                 stationId === 'barometric-tubes' ||
                 stationId === 'hypsometer-instrument' ||
                 stationId === 'blacksmith-workbench' ||
+                stationId === 'pressure-gauge' ||
                 stationId === 'mountain-weather-station' ||
                 stationId === 'wind-shield-control'
               ) {
@@ -3029,7 +3179,9 @@ export class GameEngine {
 
     if (this.input.wasKeyJustPressed('Escape')) {
       const state = this.stateManager.getState();
-      if (state === 'GAME_ENDING') {
+      if (state === 'CINEMATIC_INTRO') {
+        this.finishCinematicIntro();
+      } else if (state === 'GAME_ENDING') {
         this.skipEnding();
       } else if (
         state === 'HOW_TO_PLAY' ||
@@ -3052,6 +3204,8 @@ export class GameEngine {
           this.closeLevelCompletionScreen();
         } else if (this.elevationPanelOpen) {
           this.closeElevationPanel();
+        } else if (this.pressureGaugePanelOpen) {
+          this.closePressureGaugePanel();
         } else if (this.hypsometerPanelOpen) {
           this.closeHypsometerPanel();
         } else if (this.barometricPanelOpen) {
@@ -3082,6 +3236,14 @@ export class GameEngine {
     if (toast && toast.id !== this.lastNotifiedAchievementId) {
       this.lastNotifiedAchievementId = toast.id;
       this.audio.playAchievementUnlock();
+      if (this.isGameplaySceneActive()) {
+        const playerPos = this.getActiveGameplayScene().getPlayerSavedState();
+        this.getActiveGameplayScene().triggerCelebrationBurst(
+          playerPos.x,
+          playerPos.y - 45,
+          '#F59E0B',
+        );
+      }
     } else if (!toast) {
       this.lastNotifiedAchievementId = null;
     }

@@ -148,7 +148,7 @@ export function LevelSelectModal({
                 }`}
               >
                 <div>
-                  <div className="relative aspect-video w-full bg-[#0D0C0B] overflow-hidden border-b border-stone-800">
+                  <div className="relative h-28 sm:h-36 md:h-40 w-full bg-[#0D0C0B] overflow-hidden border-b border-stone-800">
                     {level.previewImageUrl && !imgFailed ? (
                       <img
                         src={level.previewImageUrl}
@@ -173,7 +173,7 @@ export function LevelSelectModal({
                     )}
                     <div
                       aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#171310] via-transparent to-black/35"
+                      className="absolute inset-0 bg-gradient-to-t from-[#171310]/80 via-transparent to-black/15"
                     />
                     {best && (
                       <div className="absolute top-2.5 right-2.5 px-2.5 py-1 bg-[#120D09]/92 border border-[#E3A857] font-mono-tabular text-xs font-bold text-amber-300">

@@ -76,6 +76,19 @@ export class ParticlePhysics {
       } else if (p.kind === 'wind_streak') {
         p.x += p.vx * dt * motionFactor;
         p.y += p.vy * dt * motionFactor;
+      } else if (p.kind === 'frost') {
+        const shimmer = Math.sin(elapsedTime * 2.1 + p.phase) * 10;
+        p.x += (p.vx + shimmer) * dt * motionFactor;
+        p.y += p.vy * dt * motionFactor;
+      } else if (p.kind === 'steam') {
+        const curl = Math.sin(elapsedTime * 2.6 + p.phase) * 9;
+        p.x += (p.vx + curl) * dt * motionFactor;
+        p.y += p.vy * dt * motionFactor;
+      } else if (p.kind === 'celebration') {
+        p.vy += 150 * dt;
+        p.vx *= Math.max(0, 1 - 1.4 * dt);
+        p.x += p.vx * dt * motionFactor;
+        p.y += p.vy * dt * motionFactor;
       } else {
         // Ash flakes drifting slowly downward with light flutter
         const flutter = Math.sin(elapsedTime * 1.4 + p.phase) * 14;

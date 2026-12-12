@@ -15,10 +15,12 @@ export function StarRatingDisplay({
   onStarReveal,
 }: StarRatingDisplayProps) {
   const [revealedCount, setRevealedCount] = useState<number>(() => (reducedMotion ? stars : 0));
+  const [skipped, setSkipped] = useState<boolean>(false);
   const onStarRevealRef = useRef(onStarReveal);
   onStarRevealRef.current = onStarReveal;
 
   useEffect(() => {
+    setSkipped(false);
     if (reducedMotion) {
       setRevealedCount(stars);
       return;
@@ -39,6 +41,12 @@ export function StarRatingDisplay({
       timers.forEach((timer) => window.clearTimeout(timer));
     };
   }, [stars, reducedMotion]);
+
+  const skipReveal = (): void => {
+    setSkipped(true);
+    setRevealedCount(stars);
+    onStarRevealRef.current?.(stars);
+  };
 
   return (
     <div
@@ -105,7 +113,7 @@ export function StarRatingDisplay({
         })}
       </div>
 
-      <div className="px-4 py-1 border border-[#8C6239]/80 bg-[#1B130C] text-center">
+      <div className="px-4 py-1 border border-[#C5A059]/75 bg-[#1B130C] text-center">
         <span className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#D48349] block">
           Artificer Rank Awarded
         </span>
@@ -113,6 +121,16 @@ export function StarRatingDisplay({
           {rankTitle}
         </span>
       </div>
+
+      {!reducedMotion && !skipped && revealedCount < stars && (
+        <button
+          type="button"
+          onClick={skipReveal}
+          className="font-mono-tabular text-[11px] uppercase tracking-wider text-stone-400 hover:text-amber-300 underline underline-offset-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+        >
+          Skip Reveal
+        </button>
+      )}
     </div>
   );
 }

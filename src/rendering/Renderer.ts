@@ -3,6 +3,7 @@ import { FORGE_PALETTE } from '../assets/ForgePalette';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../utils/constants';
 import { CanvasScaler } from './CanvasScaler';
 import { ForgeEnvironmentRenderer } from './ForgeEnvironmentRenderer';
+import { GraphicsQualityManager } from './GraphicsQualityManager';
 import { HighRidgeEnvironmentRenderer } from './HighRidgeEnvironmentRenderer';
 import { LightingRenderer } from './LightingRenderer';
 
@@ -14,6 +15,7 @@ export class Renderer {
   public readonly environment: ForgeEnvironmentRenderer;
   public readonly highRidgeEnvironment: HighRidgeEnvironmentRenderer;
   public readonly lighting: LightingRenderer;
+  public readonly qualityManager: GraphicsQualityManager;
 
   constructor(canvas: HTMLCanvasElement, scaler: CanvasScaler) {
     const context = canvas.getContext('2d');
@@ -29,6 +31,7 @@ export class Renderer {
     this.environment = new ForgeEnvironmentRenderer();
     this.highRidgeEnvironment = new HighRidgeEnvironmentRenderer();
     this.lighting = new LightingRenderer();
+    this.qualityManager = new GraphicsQualityManager();
   }
 
   public beginFrame(): CanvasRenderingContext2D {

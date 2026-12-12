@@ -10,6 +10,7 @@ import { DEFAULT_FORGE_SPAWN } from '../physics/CollisionSystem';
 import { EndingSequenceController } from '../progression/EndingSequenceController';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../utils/constants';
 import { createDefaultSettings, inspectSaveData } from '../utils/storage';
+import { CinematicIntro } from './CinematicIntro';
 import { ConfirmDialog } from './ConfirmDialog';
 import { CreditsModal } from './CreditsModal';
 import { ExitScreen } from './ExitScreen';
@@ -51,14 +52,22 @@ const INITIAL_SNAPSHOT: EngineSnapshot = {
   endingSequence: new EndingSequenceController().getSnapshot(),
   completionScreenOpen: false,
   activeAchievementToast: null,
+  queuedAchievementCount: 0,
   furnacePanelOpen: false,
   bellowsPanelOpen: false,
   gearPanelOpen: false,
   barometricPanelOpen: false,
   hypsometerPanelOpen: false,
   elevationPanelOpen: false,
+  pressureGaugePanelOpen: false,
   weatherStationPanelOpen: false,
   windShieldPanelOpen: false,
+  sceneTransition: {
+    active: false,
+    opacity: 0,
+    title: null,
+    tip: null,
+  },
   debugEnabled: false,
   fps: 60,
   hasSaveData: false,
@@ -136,6 +145,22 @@ export function GameViewport() {
       snapshot.gameState === 'HOW_TO_PLAY' ||
       snapshot.gameState === 'SETTINGS');
 
+  const hasBlockingModal =
+    snapshot.gameState === 'LEVEL_SELECT' ||
+    snapshot.gameState === 'HOW_TO_PLAY' ||
+    snapshot.gameState === 'CINEMATIC_INTRO' ||
+    snapshot.gameState === 'SETTINGS' ||
+    snapshot.gameState === 'CONFIRM_NEW_GAME' ||
+    snapshot.gameState === 'GAME_ENDING' ||
+    snapshot.gameState === 'FINAL_GAME_RESULTS' ||
+    snapshot.gameState === 'FINAL_SCIENTIFIC_REPORT' ||
+    snapshot.gameState === 'ACHIEVEMENT_GALLERY' ||
+    snapshot.gameState === 'PERFORMANCE_ANALYTICS' ||
+    snapshot.gameState === 'CONFIRM_RESET_PROFILE' ||
+    snapshot.gameState === 'CREDITS' ||
+    snapshot.gameState === 'CONFIRM_EXIT' ||
+    snapshot.gameState === 'EXITED';
+
   const canvasCursorClass =
     snapshot.gameState === 'FORGE_PREVIEW' && !snapshot.showLevelIntro && snapshot.hoveredStationId
       ? 'cursor-pointer'
@@ -144,7 +169,7 @@ export function GameViewport() {
   return (
     <main
       data-reduced-motion={snapshot.settings.reducedMotion ? 'true' : 'false'}
-      className="w-screen h-screen bg-[#090807] flex items-center justify-center p-2 sm:p-4 overflow-hidden"
+      className="relative w-screen h-screen bg-[#090807] flex items-center justify-center p-2 sm:p-4 overflow-hidden"
     >
       <div
         ref={containerRef}
@@ -159,7 +184,10 @@ export function GameViewport() {
             aria-label="Ember Hypsometer Forge Canvas"
             className={`block w-full h-full ${canvasCursorClass}`}
           />
+        </div>
+      </div>
 
+      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
           {showMainMenu && (
             <MainMenu
               hasSaveData={snapshot.hasSaveData}
@@ -177,6 +205,7 @@ export function GameViewport() {
               onFinalGameResults={() => engine?.openFinalGameResults()}
               onFinalScientificReport={() => engine?.openFinalScientificReport()}
               onWatchEnding={() => engine?.openGameEnding()}
+              onWatchIntro={() => engine?.openCinematicIntro()}
               onHowToPlay={() => engine?.openHowToPlay()}
               onSettings={() => engine?.openSettings()}
               onCredits={() => engine?.openCredits()}
@@ -207,12 +236,14 @@ export function GameViewport() {
               highAltitudeExperiment={snapshot.highAltitudeExperiment}
               completionScreenOpen={snapshot.completionScreenOpen}
               activeAchievementToast={snapshot.activeAchievementToast}
+              queuedAchievementCount={snapshot.queuedAchievementCount}
               furnacePanelOpen={snapshot.furnacePanelOpen}
               bellowsPanelOpen={snapshot.bellowsPanelOpen}
               gearPanelOpen={snapshot.gearPanelOpen}
               barometricPanelOpen={snapshot.barometricPanelOpen}
               hypsometerPanelOpen={snapshot.hypsometerPanelOpen}
               elevationPanelOpen={snapshot.elevationPanelOpen}
+              pressureGaugePanelOpen={snapshot.pressureGaugePanelOpen}
               weatherStationPanelOpen={snapshot.weatherStationPanelOpen}
               windShieldPanelOpen={snapshot.windShieldPanelOpen}
               reducedMotion={snapshot.settings.reducedMotion}
@@ -226,6 +257,7 @@ export function GameViewport() {
               onCloseBarometricPanel={() => engine?.closeBarometricPanel()}
               onCloseHypsometerPanel={() => engine?.closeHypsometerPanel()}
               onCloseElevationPanel={() => engine?.closeElevationPanel()}
+              onClosePressureGaugePanel={() => engine?.closePressureGaugePanel()}
               onCloseWeatherStationPanel={() => engine?.closeWeatherStationPanel()}
               onCloseWindShieldPanel={() => engine?.closeWindShieldPanel()}
               onSetWindShieldPosition={(nextPct) => engine?.setWindShieldPositionPct(nextPct)}
@@ -313,6 +345,8 @@ export function GameViewport() {
             />
           )}
 
+          {hasBlockingModal && (
+            <div className="pointer-events-auto absolute inset-0 z-20 overflow-hidden">
           {snapshot.gameState === 'LEVEL_SELECT' && (
             <LevelSelectModal
               saveData={snapshot.saveData}
@@ -332,11 +366,20 @@ export function GameViewport() {
             />
           )}
 
+          {snapshot.gameState === 'CINEMATIC_INTRO' && (
+            <CinematicIntro
+              reducedMotion={snapshot.settings.reducedMotion}
+              onComplete={() => engine?.finishCinematicIntro()}
+              onButtonHover={handleHover}
+            />
+          )}
+
           {snapshot.gameState === 'SETTINGS' && (
             <SettingsModal
               settings={snapshot.settings}
               isFullscreen={snapshot.isFullscreen}
               onUpdate={(partial) => engine?.updateSettings(partial)}
+              onPreviewAudio={() => engine?.previewAudioSettings()}
               onToggleFullscreen={() => void engine?.toggleFullscreen()}
               onReset={() => engine?.resetSettings()}
               onClose={() => engine?.closeOverlay()}
@@ -462,7 +505,27 @@ export function GameViewport() {
               onButtonHover={handleHover}
             />
           )}
-        </div>
+            </div>
+          )}
+
+          {snapshot.sceneTransition.active && (
+            <div
+              aria-hidden="true"
+              style={{ opacity: snapshot.sceneTransition.opacity }}
+              className="pointer-events-none absolute inset-0 z-50 bg-[#090807] flex flex-col items-center justify-center p-6 text-center transition-opacity duration-150"
+            >
+              {snapshot.sceneTransition.title && (
+                <p className="font-display text-lg sm:text-xl font-bold text-amber-200 tracking-wider">
+                  {snapshot.sceneTransition.title}
+                </p>
+              )}
+              {snapshot.sceneTransition.tip && (
+                <p className="mt-2 max-w-md text-xs sm:text-sm text-stone-300">
+                  {snapshot.sceneTransition.tip}
+                </p>
+              )}
+            </div>
+          )}
       </div>
     </main>
   );

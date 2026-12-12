@@ -20,6 +20,7 @@ interface MainMenuProps {
   onFinalGameResults: () => void;
   onFinalScientificReport: () => void;
   onWatchEnding: () => void;
+  onWatchIntro: () => void;
   onHowToPlay: () => void;
   onSettings: () => void;
   onCredits: () => void;
@@ -44,6 +45,7 @@ export function MainMenu({
   onFinalGameResults,
   onFinalScientificReport,
   onWatchEnding,
+  onWatchIntro,
   onHowToPlay,
   onSettings,
   onCredits,
@@ -76,30 +78,30 @@ export function MainMenu({
   };
 
   return (
-    <div className="absolute inset-0 flex flex-col justify-between p-4 sm:p-7 md:p-10 pointer-events-none select-none animate-eh-fade overflow-y-auto">
-      <header className="flex items-start justify-between gap-4 shrink-0">
+    <div className="absolute inset-0 flex flex-col justify-between p-4 sm:p-6 md:p-8 pointer-events-none select-none animate-eh-fade overflow-y-auto overflow-x-hidden">
+      <header className="flex flex-wrap items-start justify-between gap-2 sm:gap-4 shrink-0">
         <div className="space-y-1 animate-eh-title">
-          <p className="text-[11px] sm:text-xs uppercase tracking-[0.24em] text-[#D48349] font-semibold">
+          <p className="text-[11px] sm:text-xs uppercase tracking-[0.22em] text-[#C5A059] font-semibold">
             Blacksmith Forge · Barometric Puzzle
           </p>
-          <h1 className="font-display text-2xl sm:text-4xl lg:text-[42px] font-bold tracking-[0.08em] text-stone-50 leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]">
+          <h1 className="font-display text-2xl sm:text-4xl lg:text-[42px] font-bold tracking-[0.08em] text-[#DCE8F2] leading-none drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)]">
             EMBER HYPSOMETER
           </h1>
           <div className="flex items-center gap-2 pt-1" aria-hidden="true">
-            <span className="h-[2px] w-16 bg-gradient-to-r from-[#D95B16] to-[#B86B35]" />
-            <span className="h-1.5 w-1.5 rotate-45 bg-[#F59E0B]" />
-            <span className="h-px w-28 bg-gradient-to-r from-[#8C6239]/80 to-transparent" />
+            <span className="h-[2px] w-16 bg-gradient-to-r from-[#FF6B35] to-[#B87333]" />
+            <span className="h-1.5 w-1.5 rotate-45 bg-[#FFB347]" />
+            <span className="h-px w-28 bg-gradient-to-r from-[#C5A059]/80 to-transparent" />
           </div>
         </div>
 
-        <span className="font-mono-tabular text-xs tracking-wider text-stone-400 shrink-0 pt-1">
+        <span className="font-mono-tabular text-[11px] sm:text-xs tracking-wider text-stone-400 shrink-0 pt-1">
           v{GAME_VERSION} · {GAME_PHASE}
         </span>
       </header>
 
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 my-auto py-3">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 my-auto py-3">
         <div className="hidden lg:block max-w-xs space-y-2 pb-1 animate-eh-title">
-          <p className="text-sm leading-relaxed text-stone-200/90 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+          <p className="text-sm leading-relaxed text-[#E8D8B5]/90 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
             Tend the cinder-hearth, balance charcoal drafts, couple bronze gearwork, and measure elevation through boiling barometric tubes.
           </p>
         </div>
@@ -108,13 +110,13 @@ export function MainMenu({
           ref={navRef}
           onKeyDown={handleMenuKeyDown}
           aria-label="Main Menu"
-          className="pointer-events-auto relative w-full max-w-[360px] ml-auto bg-forged-panel border border-[#8C6239]/75 p-4 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.9)] space-y-3 animate-eh-panel"
+          className="pointer-events-auto relative w-full max-w-[360px] mx-auto md:mx-0 md:ml-auto bg-forged-panel border border-[#C5A059]/70 p-4 sm:p-5 shadow-[0_24px_60px_rgba(0,0,0,0.9)] space-y-2.5 animate-eh-panel"
         >
           {/* Decorative copper & brass corner brackets */}
-          <span aria-hidden="true" className="pointer-events-none absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 border-[#D48349]/85" />
-          <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 border-[#D48349]/85" />
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 border-[#D48349]/85" />
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 border-[#D48349]/85" />
+          <span aria-hidden="true" className="pointer-events-none absolute top-1 left-1 w-3 h-3 border-t-2 border-l-2 border-[#C5A059]" />
+          <span aria-hidden="true" className="pointer-events-none absolute top-1 right-1 w-3 h-3 border-t-2 border-r-2 border-[#C5A059]" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-1 left-1 w-3 h-3 border-b-2 border-l-2 border-[#C5A059]" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-1 right-1 w-3 h-3 border-b-2 border-r-2 border-[#C5A059]" />
 
           {gameCompletion.gameCompleted && (
             <div className="border border-[#E3A857]/85 bg-gradient-to-r from-[#281C11] to-[#1A1512] px-3 py-2.5 space-y-1">
@@ -248,21 +250,32 @@ export function MainMenu({
               </>
             )}
 
-            <button
-              type="button"
-              onClick={onHowToPlay}
-              onMouseEnter={onButtonHover}
-              className="w-full min-h-[40px] px-4 py-2 bg-[#1A1613] hover:bg-[#26201B] active:translate-y-px border border-stone-700/90 hover:border-[#B86B35]/80 text-stone-200 text-xs sm:text-sm font-semibold tracking-[0.12em] uppercase transition-all duration-150 hover:translate-x-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 cursor-pointer whitespace-nowrap text-left"
-            >
-              How to Play
-            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onHowToPlay}
+                onMouseEnter={onButtonHover}
+                className="min-h-[38px] px-3 py-1.5 bg-[#1A1613] hover:bg-[#26201B] active:translate-y-px border border-stone-700/90 hover:border-[#B87333]/80 text-stone-200 text-xs font-semibold tracking-[0.1em] uppercase transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 cursor-pointer whitespace-nowrap text-left"
+              >
+                How to Play
+              </button>
+
+              <button
+                type="button"
+                onClick={onWatchIntro}
+                onMouseEnter={onButtonHover}
+                className="min-h-[38px] px-3 py-1.5 bg-[#1A1613] hover:bg-[#26201B] active:translate-y-px border border-stone-700/90 hover:border-[#C5A059]/80 text-amber-200/90 text-xs font-semibold tracking-[0.1em] uppercase transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 cursor-pointer whitespace-nowrap text-left"
+              >
+                Watch Intro
+              </button>
+            </div>
 
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={onSettings}
                 onMouseEnter={onButtonHover}
-                className="min-h-[40px] px-4 py-2 bg-[#1A1613] hover:bg-[#26201B] active:translate-y-px border border-stone-700/90 hover:border-[#B86B35]/80 text-stone-200 text-xs sm:text-sm font-semibold tracking-[0.12em] uppercase transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 cursor-pointer whitespace-nowrap text-left"
+                className="min-h-[38px] px-4 py-1.5 bg-[#1A1613] hover:bg-[#26201B] active:translate-y-px border border-stone-700/90 hover:border-[#B87333]/80 text-stone-200 text-xs font-semibold tracking-[0.12em] uppercase transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 cursor-pointer whitespace-nowrap text-left"
               >
                 Settings
               </button>
@@ -271,7 +284,7 @@ export function MainMenu({
                 type="button"
                 onClick={onCredits}
                 onMouseEnter={onButtonHover}
-                className="min-h-[40px] px-4 py-2 bg-[#1A1613] hover:bg-[#26201B] active:translate-y-px border border-stone-700/90 hover:border-[#B86B35]/80 text-stone-200 text-xs sm:text-sm font-semibold tracking-[0.12em] uppercase transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 cursor-pointer whitespace-nowrap text-left"
+                className="min-h-[38px] px-4 py-1.5 bg-[#1A1613] hover:bg-[#26201B] active:translate-y-px border border-stone-700/90 hover:border-[#B87333]/80 text-stone-200 text-xs font-semibold tracking-[0.12em] uppercase transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 cursor-pointer whitespace-nowrap text-left"
               >
                 Credits
               </button>
@@ -281,7 +294,7 @@ export function MainMenu({
               type="button"
               onClick={onExit}
               onMouseEnter={onButtonHover}
-              className="w-full min-h-[40px] px-4 py-2 bg-[#151210] hover:bg-[#231915] active:translate-y-px border border-stone-800 hover:border-[#D95B16]/70 text-stone-400 hover:text-stone-200 text-xs sm:text-sm font-semibold tracking-[0.12em] uppercase transition-all duration-150 hover:translate-x-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 cursor-pointer whitespace-nowrap text-left"
+              className="w-full min-h-[38px] px-4 py-1.5 bg-[#151210] hover:bg-[#231915] active:translate-y-px border border-stone-800 hover:border-[#D95B16]/70 text-stone-400 hover:text-stone-200 text-xs font-semibold tracking-[0.12em] uppercase transition-all duration-150 hover:translate-x-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 cursor-pointer whitespace-nowrap text-left"
             >
               Exit
             </button>
@@ -289,7 +302,7 @@ export function MainMenu({
         </nav>
       </div>
 
-      <footer className="flex items-center justify-between text-[11px] sm:text-xs text-stone-400/90 shrink-0">
+      <footer className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-stone-400/90 shrink-0">
         <span>Arrow keys / Tab to navigate · Enter to select</span>
         <span className="font-mono-tabular">1280 × 720</span>
       </footer>

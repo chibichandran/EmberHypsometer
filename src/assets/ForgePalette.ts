@@ -41,4 +41,9 @@ export const FORGE_PALETTE = {
   snowCap: '#E2EFF8',
   lanternColdBlue: '#93C5FD',
   snowMist: '#BAE6FD',
+  brassAntique: '#C5A059',
+  copperAccent: '#B87333',
+  parchmentWarm: '#E8D8B5',
+  mountainSteelBlue: '#7895B2',
+  frostWhite: '#DCE8F2',
 } as const;

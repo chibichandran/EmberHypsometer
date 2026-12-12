@@ -2,6 +2,20 @@
 
 All notable changes to **Ember Hypsometer** are documented in this file.
 
+## [0.18.0] - Phase 18: Visual Effects, Sound and UI Polishing
+
+### Added
+- **Procedural Music Engine & Sound Effect Registry (`src/audio/MusicManager.ts`, `src/audio/SoundEffectRegistry.ts`, `src/audio/AudioManager.ts`)**: Implemented 6 original Web Audio API procedural tracks (`main_menu`, `foothill_forge`, `high_ridge_hearth`, and stingers for `experiment_complete`, `level_complete`, and `campaign_ending`) with crossfading, pause-aware gain control, independent **Master / Music / Ambient / SFX** sliders, an **Audio Preview** control, cooldown-based SFX throttling, a `MAX_CONCURRENT_SFX_VOICES = 14` voice cap, surface-aware footsteps (valley stone vs alpine snow), and safe suspended-`AudioContext` resumption after user gesture. Replaced the `"No music track loaded yet"` placeholder in `SettingsModal.tsx`. All audio is 100% procedurally generated original synthesis with zero external or copyrighted audio dependencies.
+- **Configurable Graphics Quality, Pooled Particles & Dynamic Lighting (`src/rendering/GraphicsQualityManager.ts`, `src/objects/EnvironmentalParticles.ts`, `src/physics/ParticlePhysics.ts`, `src/rendering/LightingRenderer.ts`, `src/rendering/Renderer.ts`)**: Added `Low` / `Medium` / `High` graphics presets (`particleScale`, light shafts, heat shimmer/shadows) without affecting physics or scientific formulas; extended the bounded `EnvironmentalParticlePool` with `'frost'`, `'steam'`, and `'celebration'` bursts tied to live furnace, tube, cold air, and completion events; updated `MenuPreviewScene`, `ForgePreviewScene`, and `HighRidgeHearthScene` visual effects and parallax/palette contrast tokens (`ForgePalette.ts`).
+- **Operational Bourdon Pressure Gauge (`src/interaction/InteractionManager.ts`, `src/objects/PipeAssembly.ts`, `src/ui/PressureGaugePanel.tsx`)**: Converted the `pressure-gauge` manifold station from unavailable stub to operational workstation showing steam/tube readiness before survey submission (strictly concealing reference pressure/elevation) and displaying validated `kPa`/`mmHg` pressure only after valid elevation submission.
+- **Cinematic Intro, Scene Transitions & UI/HUD Polish (`src/ui/CinematicIntro.tsx`, `src/engine/SceneTransitionController.ts`, `src/ui/MainMenu.tsx`, `src/ui/ForgeOverlay.tsx`, `src/ui/StarRatingDisplay.tsx`, `src/ui/AchievementNotification.tsx`, `src/ui/LevelSelectModal.tsx`, `src/ui/HowToPlayModal.tsx`)**: Added a 4-scene skippable prologue (`Watch Intro` + first-run New Game auto-intro), non-blocking fade transitions with scientific tips, antique brass (`#C5A059`) Main Menu refinements fitting desktop viewports cleanly, a `Compact HUD` / `Full HUD` toggle, non-color `[CRIT]`/`[WARN]`/`[OK]` warning badges, objective step-advancement confirmation banner, queued achievement count display (`(1 of N)`), `Skip Reveal` on completion star animations, responsive level-card previews, updated Field Manual copy, and `SETTINGS_SCHEMA_VERSION = 3` backward-compatible migration (`ambientVolume`, `graphicsQuality`, `skipIntroByDefault`, `introSeen`) while keeping `SAVE_SCHEMA_VERSION = 5`.
+
+### Known Limitations
+- Web Audio procedural music and SFX event dispatch and mixer gain transitions are verified programmatically and via headless Chromium DOM tests; actual speaker playback cannot be perceived in a headless container.
+- Live headless browser verification covered menus, overlays, Foothill Forge gameplay, CSV export downloads, and all 6 viewports (`1920×1080` to `390×844`), while full live end-to-end Level 2 (`High Ridge Hearth`) & campaign-ending playthroughs and OS print preview dialogs remain for manual/Phase 19 verification.
+- Primary gameplay movement remains tailored for desktop keyboard controls rather than dedicated touch-joystick controls on phones, though responsive modal/menu layouts keep controls readable down to `390×844`.
+- Major Vite chunk/bundle code-splitting remains deferred to Phase 19 by design.
+
 ## [0.17.0] - Phase 17: Advanced Achievements and Performance Analytics
 
 ### Added

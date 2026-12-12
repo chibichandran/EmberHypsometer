@@ -136,6 +136,15 @@ export class ForgePreviewScene implements BaseScene {
     }
   }
 
+  public triggerCelebrationBurst(
+    x: number,
+    y: number,
+    accentColor: string = FORGE_PALETTE.emberHot,
+  ): void {
+    const count = this.density === 'low' ? 6 : this.density === 'medium' ? 12 : 18;
+    this.atmospheric.spawnCelebrationBurst(x, y, count, accentColor);
+  }
+
   public onEnter(): void {
     this.embers.clear();
     this.atmospheric.clear();
@@ -265,7 +274,13 @@ export class ForgePreviewScene implements BaseScene {
       this.bellows.update(dt, elapsed, reducedMotion);
     }
     this.charcoalStorage.update(dt, elapsed);
-    this.pipeAssembly.update(dt, elapsed, reducedMotion, barometricSnapshot);
+    this.pipeAssembly.update(
+      dt,
+      elapsed,
+      reducedMotion,
+      barometricSnapshot,
+      elevationSnapshot,
+    );
     this.workbench.update(dt, elapsed, reducedMotion, hypsometerSnapshot, elevationSnapshot);
     this.gearPlaceholder.update(dt, elapsed, reducedMotion, mechanicalSnapshot);
 
@@ -518,8 +533,23 @@ export class ForgePreviewScene implements BaseScene {
     });
 
     // 5. Dynamic lighting & particles
+    const qualityPreset = renderer.qualityManager.getPreset();
+    renderer.lighting.renderHeatShimmerAndShadows(
+      ctx,
+      center.x,
+      center.y,
+      hearthIntensity,
+      this.elapsedTime,
+      this.reducedMotion,
+      qualityPreset,
+    );
     renderer.lighting.renderHearthLighting(ctx, center.x, center.y, hearthIntensity);
-    renderer.lighting.renderVolumetricLightShafts(ctx, this.elapsedTime, this.reducedMotion);
+    renderer.lighting.renderVolumetricLightShafts(
+      ctx,
+      this.elapsedTime,
+      this.reducedMotion,
+      qualityPreset,
+    );
     this.embers.render(ctx, this.density);
     this.atmospheric.render(ctx, this.density);
 
@@ -556,7 +586,9 @@ export class ForgePreviewScene implements BaseScene {
                       ? ` · [E] Calibrate Hypsometer (${this.latestHypsometer?.operatingStateLabel ?? 'Uncalibrated'})`
                       : selectedStation.id === 'blacksmith-workbench'
                         ? ` · [E] Elevation Station (${this.latestElevation?.puzzleSolved ? `${Math.round(this.latestElevation.estimatedElevationM ?? 0)} m · Verified` : this.latestElevation?.stageLabel ?? 'Ready'})`
-                        : ` · [E] Furnace Controls (${Math.round(this.latestHeat?.temperatureC ?? 25)}°C)`
+                        : selectedStation.id === 'pressure-gauge'
+                          ? ` · [E] Pressure Gauge (${this.latestElevation?.puzzleSolved && this.latestElevation.calculatedPressureKpa !== null ? `${this.latestElevation.calculatedPressureKpa.toFixed(1)} kPa` : 'Awaiting Survey'})`
+                          : ` · [E] Furnace Controls (${Math.round(this.latestHeat?.temperatureC ?? 25)}°C)`
             : ' · [Space] Test'
         : ' · Remote Inspection';
 

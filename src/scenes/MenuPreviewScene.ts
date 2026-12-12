@@ -155,8 +155,23 @@ export class MenuPreviewScene implements BaseScene {
     ctx.save();
     ctx.translate(this.parallaxX, this.parallaxY);
     const center = this.furnace.getHearthCenter();
+    const qualityPreset = renderer.qualityManager.getPreset();
+    renderer.lighting.renderHeatShimmerAndShadows(
+      ctx,
+      center.x,
+      center.y,
+      this.furnace.getGlowIntensity(),
+      this.elapsedTime,
+      this.reducedMotion,
+      qualityPreset,
+    );
     renderer.lighting.renderHearthLighting(ctx, center.x, center.y, this.furnace.getGlowIntensity());
-    renderer.lighting.renderVolumetricLightShafts(ctx, this.elapsedTime, this.reducedMotion);
+    renderer.lighting.renderVolumetricLightShafts(
+      ctx,
+      this.elapsedTime,
+      this.reducedMotion,
+      qualityPreset,
+    );
     this.embers.render(ctx, this.density);
     this.atmospheric.render(ctx, this.density);
     renderer.environment.renderForegroundDecorations(ctx);

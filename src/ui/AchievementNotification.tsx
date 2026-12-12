@@ -7,12 +7,14 @@ import { UnlockedAchievementEvent } from '../progression/LevelResult';
 
 interface AchievementNotificationProps {
   achievement: UnlockedAchievementEvent;
+  queuedCount?: number;
   reducedMotion: boolean;
   onDismiss: () => void;
 }
 
 export function AchievementNotification({
   achievement,
+  queuedCount = 0,
   reducedMotion,
   onDismiss,
 }: AchievementNotificationProps) {
@@ -52,7 +54,7 @@ export function AchievementNotification({
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-center justify-between gap-2">
           <p className="font-mono-tabular text-[10px] uppercase tracking-[0.2em] text-[#F59E0B] font-bold">
-            Achievement Unlocked
+            Achievement Unlocked{queuedCount > 1 ? ` (1 of ${queuedCount})` : ''}
           </p>
           <span className="font-mono-tabular text-[10px] uppercase tracking-wider px-1.5 py-0.5 border border-[#8C6239]/70 bg-[#1F1711] text-amber-200">
             {ACHIEVEMENT_RARITY_LABELS[achievement.rarity]}
