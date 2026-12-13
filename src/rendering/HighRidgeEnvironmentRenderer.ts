@@ -8,6 +8,9 @@ const LEFT_WINDOW = { x: 96, y: 78, w: 148, h: 120 };
 const RIGHT_WINDOW = { x: 924, y: 78, w: 190, h: 122 };
 
 export class HighRidgeEnvironmentRenderer {
+  private staticLayerCanvas: HTMLCanvasElement | null = null;
+  private staticLayerHasTextures = false;
+
   public renderDistantBackground(
     ctx: CanvasRenderingContext2D,
     elapsedTime: number,
@@ -96,16 +99,80 @@ export class HighRidgeEnvironmentRenderer {
     windDirectionDeg: number,
   ): void {
     const textures = assets.getTextures();
+    const hasTextures = Boolean(textures);
+    const floorY = 595;
 
+    if (typeof document !== 'undefined') {
+      if (!this.staticLayerCanvas || (!this.staticLayerHasTextures && hasTextures)) {
+        const canvas = this.staticLayerCanvas ?? document.createElement('canvas');
+        canvas.width = LOGICAL_WIDTH;
+        canvas.height = LOGICAL_HEIGHT;
+        const off = canvas.getContext('2d');
+        if (off) {
+          off.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          this.drawStaticArchitecture(
+            off,
+            textures?.stoneWallCanvas ?? null,
+            textures?.timberGrainCanvas ?? null,
+            textures?.ironPlateCanvas ?? null,
+            floorY,
+          );
+          this.staticLayerCanvas = canvas;
+          this.staticLayerHasTextures = hasTextures;
+        }
+      }
+      if (this.staticLayerCanvas) {
+        ctx.drawImage(this.staticLayerCanvas, 0, 0);
+      } else {
+        this.drawStaticArchitecture(
+          ctx,
+          textures?.stoneWallCanvas ?? null,
+          textures?.timberGrainCanvas ?? null,
+          textures?.ironPlateCanvas ?? null,
+          floorY,
+        );
+      }
+    } else {
+      this.drawStaticArchitecture(
+        ctx,
+        textures?.stoneWallCanvas ?? null,
+        textures?.timberGrainCanvas ?? null,
+        textures?.ironPlateCanvas ?? null,
+        floorY,
+      );
+    }
+
+    // Wind-responsive hanging lanterns
+    const windFactor = clamp(windIntensityPct / 100, 0, 1);
+    const dirBias = windDirectionDeg >= 180 ? -1 : 1;
+    const swayBase = dirBias * (0.04 + windFactor * (gustActive ? 0.18 : 0.11));
+    const swayA = reducedMotion
+      ? swayBase * 0.4
+      : swayBase + Math.sin(elapsedTime * (2.2 + windFactor * 2.5)) * (0.05 + windFactor * 0.08);
+    const swayB = reducedMotion
+      ? swayBase * 0.4
+      : swayBase + Math.sin(elapsedTime * (2.5 + windFactor * 2.4) + 1.2) * (0.05 + windFactor * 0.08);
+
+    this.renderHangingLantern(ctx, 522, 82, 58, swayA);
+    this.renderHangingLantern(ctx, 865, 82, 62, swayB);
+  }
+
+  private drawStaticArchitecture(
+    ctx: CanvasRenderingContext2D,
+    stoneWallCanvas: HTMLCanvasElement | null,
+    timberTex: HTMLCanvasElement | null,
+    ironTex: HTMLCanvasElement | null,
+    floorY: number,
+  ): void {
     // 1. Cold mountain stone wall backdrop (masked around the two frost windows)
-    if (textures?.stoneWallCanvas) {
+    if (stoneWallCanvas) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
       ctx.rect(LEFT_WINDOW.x, LEFT_WINDOW.y, LEFT_WINDOW.w, LEFT_WINDOW.h);
       ctx.rect(RIGHT_WINDOW.x, RIGHT_WINDOW.y, RIGHT_WINDOW.w, RIGHT_WINDOW.h);
       ctx.clip('evenodd');
-      ctx.drawImage(textures.stoneWallCanvas, 0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.drawImage(stoneWallCanvas, 0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
       // Cool alpine stone tint over base warm stone texture
       ctx.fillStyle = 'rgba(20, 34, 54, 0.42)';
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
@@ -128,7 +195,6 @@ export class HighRidgeEnvironmentRenderer {
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
     // 3. Frozen rocky flagstone floor with frost & snow patches near outer edges
-    const floorY = 595;
     const floorGrad = ctx.createLinearGradient(0, floorY, 0, LOGICAL_HEIGHT);
     floorGrad.addColorStop(0, '#1D2939');
     floorGrad.addColorStop(0.45, '#121A26');
@@ -170,18 +236,8 @@ export class HighRidgeEnvironmentRenderer {
     // 4. Frozen water containers beside left wall (non-station environmental props)
     this.renderFrozenWaterCasks(ctx, 36, 514);
 
-    // 5. Dark pine timber beams, snow-dusted eaves, and swaying lanterns
-    this.renderTimberRoofAndSnowEaves(
-      ctx,
-      textures?.timberGrainCanvas ?? null,
-      textures?.ironPlateCanvas ?? null,
-      floorY,
-      elapsedTime,
-      reducedMotion,
-      windIntensityPct,
-      gustActive,
-      windDirectionDeg,
-    );
+    // 5. Dark pine timber beams & snow-dusted eaves
+    this.renderStaticTimberRoofAndSnowEaves(ctx, timberTex, ironTex, floorY);
   }
 
   private renderFrostWindowFrame(
@@ -249,16 +305,11 @@ export class HighRidgeEnvironmentRenderer {
     ctx.restore();
   }
 
-  private renderTimberRoofAndSnowEaves(
+  private renderStaticTimberRoofAndSnowEaves(
     ctx: CanvasRenderingContext2D,
     timberTex: HTMLCanvasElement | null,
     ironTex: HTMLCanvasElement | null,
     floorY: number,
-    elapsedTime: number,
-    reducedMotion: boolean,
-    windIntensityPct: number,
-    gustActive: boolean,
-    windDirectionDeg: number,
   ): void {
     const beamH = 54;
     if (timberTex) {
@@ -340,20 +391,6 @@ export class HighRidgeEnvironmentRenderer {
     ctx.fillRect(340, 72, 876, 10);
     ctx.fillStyle = FORGE_PALETTE.frostSlate;
     ctx.fillRect(340, 72, 876, 2);
-
-    // Wind-responsive hanging lanterns
-    const windFactor = clamp(windIntensityPct / 100, 0, 1);
-    const dirBias = windDirectionDeg >= 180 ? -1 : 1;
-    const swayBase = dirBias * (0.04 + windFactor * (gustActive ? 0.18 : 0.11));
-    const swayA = reducedMotion
-      ? swayBase * 0.4
-      : swayBase + Math.sin(elapsedTime * (2.2 + windFactor * 2.5)) * (0.05 + windFactor * 0.08);
-    const swayB = reducedMotion
-      ? swayBase * 0.4
-      : swayBase + Math.sin(elapsedTime * (2.5 + windFactor * 2.4) + 1.2) * (0.05 + windFactor * 0.08);
-
-    this.renderHangingLantern(ctx, 522, 82, 58, swayA);
-    this.renderHangingLantern(ctx, 865, 82, 62, swayB);
   }
 
   private renderHangingLantern(

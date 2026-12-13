@@ -5,7 +5,7 @@ import {
   ValidatedExperimentRecord,
 } from './PlaythroughRecord';
 
-const FORMULA_INJECTION_PREFIX = /^[=+\-@\t\r]/;
+const FORMULA_INJECTION_PREFIX = /^[\u0000-\u0020]*[=+\-@\t\r\n]|^[=+\-@\t\r\n]/;
 
 /**
  * Escapes any CSV cell value and neutralizes spreadsheet formula injection

@@ -9,7 +9,6 @@ import {
 import { DEFAULT_AIRFLOW_CONFIG } from '../heat/AirflowConfiguration';
 import { BellowsCyclePhase, isValidBellowsCyclePhase } from '../heat/AirflowState';
 import { FurnaceOperatingState, isValidFurnaceOperatingState } from '../heat/FurnaceState';
-import { DEFAULT_HEAT_CONFIG } from '../heat/HeatConfiguration';
 import {
   BAROMETRIC_TUBE_DESCRIPTORS,
   DEFAULT_BAROMETRIC_CONFIG,
@@ -17,7 +16,6 @@ import {
   TubeId,
 } from '../barometric/BarometricConfiguration';
 import {
-  DEFAULT_HYPSOMETER_CONFIG,
   HYPSOMETER_PUZZLE_HINTS,
   HypsometerProbeSource,
   isValidHypsometerProbeSource,
@@ -229,11 +227,12 @@ export interface SaveData {
   updatedAt: string;
 }
 
-export type SaveInspectionStatus = 'empty' | 'valid' | 'corrupted';
+export type SaveInspectionStatus = 'empty' | 'valid' | 'corrupted' | 'unsupported_version';
 
 export interface SaveInspectionResult {
   status: SaveInspectionStatus;
   saveData: SaveData | null;
+  foundSchemaVersion?: number;
 }
 
 function prefersReducedMotionDefault(): boolean {
@@ -1802,6 +1801,13 @@ export function inspectSaveData(validLevelIds: readonly string[]): SaveInspectio
     if (!parsed || typeof parsed !== 'object') {
       return { status: 'corrupted', saveData: null };
     }
+    if (typeof parsed.schemaVersion === 'number' && parsed.schemaVersion > SAVE_SCHEMA_VERSION) {
+      return {
+        status: 'unsupported_version',
+        saveData: null,
+        foundSchemaVersion: parsed.schemaVersion,
+      };
+    }
     if (
       parsed.schemaVersion !== 1 &&
       parsed.schemaVersion !== 2 &&
@@ -2111,14 +2117,31 @@ export function createNewSaveData(
   };
 }
 
-export function writeSaveData(saveData: SaveData): void {
+export interface WriteSaveOutcome {
+  ok: boolean;
+  error?: string;
+}
+
+export function writeSaveData(saveData: SaveData): WriteSaveOutcome {
   if (!isStorageAvailable()) {
-    return;
+    return {
+      ok: false,
+      error: 'Browser localStorage is unavailable in this session; progress is running in memory only.',
+    };
   }
   try {
     window.localStorage.setItem(STORAGE_KEYS.SAVE_DATA, JSON.stringify(saveData));
-  } catch {
-    // Ignore storage quota or restricted context errors cleanly.
+    return { ok: true };
+  } catch (err) {
+    const isQuota =
+      err instanceof Error &&
+      (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED');
+    return {
+      ok: false,
+      error: isQuota
+        ? 'Browser storage quota is full. Free browser storage space before saving new progress.'
+        : 'Unable to write saved progress to browser localStorage.',
+    };
   }
 }
 

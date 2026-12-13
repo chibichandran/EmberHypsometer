@@ -64,9 +64,6 @@ export class PipeAssembly implements GameObject {
     const vibY = this.reducedMotion
       ? 0
       : Math.sin(this.elapsedTime * 19) * (0.35 + steamEnergy * 0.45);
-    const needleSwing = this.reducedMotion
-      ? 0
-      : Math.sin(this.elapsedTime * 1.8) * 0.14 + Math.sin(this.elapsedTime * 6.4) * 0.03;
 
     ctx.save();
 

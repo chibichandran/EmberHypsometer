@@ -4,8 +4,8 @@
 
 ## Development Status
 
-- **Current Milestone**: Phase 18 of 20 — Visual Effects, Sound and UI Polishing (Completed & Validated)
-- **Version**: `0.18.0`
+- **Current Milestone**: Phase 19 of 20 — Testing, Optimization and Bug Fixes (Completed & Verified)
+- **Version**: `0.19.0`
 
 ## Core Architecture
 
@@ -49,6 +49,12 @@ See `docs/ARCHITECTURE.md` for thermal, airflow, alpine environmental simulation
 - **Close Panel / Pause**: `Escape` (closes active ending/results/report/completion/intro screen or station modal first, then pauses simulation and freezes wind/gusts)
 - **Toggle Collision Debug Mode**: `F3`
 
+### Phase 19 Highlights — *Testing, Optimization & Bug Fixes*
+
+- **Structured Automated QA Suite (`tests/`)**: Organized into `unit/` (`scientific.unit.ts`, `mechanical.unit.ts`, `persistence.unit.ts`), `integration/` (`campaign.integration.ts` covering all `110` objectives across Foothill Forge and High Ridge Hearth), and `regression/` (`phase17.verify.ts`, `phase18.verify.ts`), runnable via `npm run test`, `npm run test:unit`, `npm run test:integration`, and `npm run test:regression`.
+- **Bundle Code Splitting, Asset & Canvas Optimization (`vite.config.ts`, `GameViewport.tsx`, `ForgeOverlay.tsx`, `src/rendering/`)**: Added `React.lazy` + `<Suspense>` + `<ErrorBoundary>`, `manualChunks` (`vendor-react`, `sim-core`, `ui-analytics`, `ui-campaign`, `ui-menu-modals`), compressed level preview JPEGs (`1,699.82 kB -> 171.00 kB`, `-89.9%`), and offscreen Canvas static layer/vignette caching in `ForgeEnvironmentRenderer`, `HighRidgeEnvironmentRenderer`, and `LightingRenderer`. All JS chunks build below `500 kB` (`max 453.32 kB`).
+- **Persistence Hardening & Error Recovery (`src/utils/storage.ts`, `src/ui/ErrorBoundary.tsx`)**: Added `'unsupported_version'` future-schema preservation, `WriteSaveOutcome` storage quota warnings, strict `--noUnusedLocals --noUnusedParameters` cleanup, and full QA/performance reporting in [QA_REPORT.md](file:///D:/EmberHypsometer-AG/docs/QA_REPORT.md).
+
 ### Phase 18 Highlights — *Visual Effects, Sound & UI Polishing*
 
 - **Procedural Background Music & Sound Mixer (`MusicManager.ts`, `SoundEffectRegistry.ts`, `AudioManager.ts`)**: Original zero-external-asset Web Audio API synthesizer generating 6 distinct atmospheric tracks (`main_menu`, `foothill_forge`, `high_ridge_hearth`, plus stingers for `experiment_complete`, `level_complete`, and `campaign_ending`) with crossfading, pause ducking, ambient sound volume channel, sound cooldown/voice capping (`MAX_CONCURRENT_SFX_VOICES = 14`), audio preview testing, and persistent mute/volume controls. All audio is procedurally synthesized in-browser with no external copyrighted audio assets.
@@ -73,7 +79,12 @@ See `docs/ARCHITECTURE.md` for thermal, airflow, alpine environmental simulation
 
 ```bash
 npm install
-npm run dev      # Starts Vite dev server on http://0.0.0.0:3000
-npm run lint     # Runs TypeScript checks (tsc --noEmit)
-npm run build    # Produces optimized production bundle in dist/
+npm run dev              # Starts Vite dev server on http://0.0.0.0:3000
+npm run lint             # Runs TypeScript checks (tsc --noEmit)
+npm run test             # Runs complete unit, integration & regression suite (6 suites)
+npm run test:unit        # Runs unit tests (scientific, mechanical, persistence/CSV)
+npm run test:integration # Runs complete 110-objective Level 1 + Level 2 campaign suite
+npm run test:regression  # Runs Phase 17 & Phase 18 regression suites
+npm run build            # Produces code-split production bundle in dist/
+npm run preview          # Serves built dist/ bundle for production verification
 ```

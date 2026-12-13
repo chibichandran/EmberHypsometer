@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BarometricSimulation } from '../barometric/BarometricSimulation';
 import { GameEngine } from '../engine/GameEngine';
 import { EngineSnapshot } from '../engine/types';
@@ -10,20 +10,58 @@ import { DEFAULT_FORGE_SPAWN } from '../physics/CollisionSystem';
 import { EndingSequenceController } from '../progression/EndingSequenceController';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../utils/constants';
 import { createDefaultSettings, inspectSaveData } from '../utils/storage';
-import { CinematicIntro } from './CinematicIntro';
 import { ConfirmDialog } from './ConfirmDialog';
-import { CreditsModal } from './CreditsModal';
+import { ErrorBoundary } from './ErrorBoundary';
 import { ExitScreen } from './ExitScreen';
-import { FinalGameResultsScreen } from './FinalGameResultsScreen';
-import { FinalScientificReport } from './FinalScientificReport';
-import { ForgeOverlay } from './ForgeOverlay';
-import { GameEndingScreen } from './GameEndingScreen';
-import { HowToPlayModal } from './HowToPlayModal';
-import { LevelSelectModal } from './LevelSelectModal';
 import { MainMenu } from './MainMenu';
-import { SettingsModal } from './SettingsModal';
-import { AchievementGallery } from './analytics/AchievementGallery';
-import { PerformanceAnalyticsDashboard } from './analytics/PerformanceAnalyticsDashboard';
+
+const CinematicIntro = lazy(() =>
+  import('./CinematicIntro').then((m) => ({ default: m.CinematicIntro })),
+);
+const CreditsModal = lazy(() =>
+  import('./CreditsModal').then((m) => ({ default: m.CreditsModal })),
+);
+const FinalGameResultsScreen = lazy(() =>
+  import('./FinalGameResultsScreen').then((m) => ({ default: m.FinalGameResultsScreen })),
+);
+const FinalScientificReport = lazy(() =>
+  import('./FinalScientificReport').then((m) => ({ default: m.FinalScientificReport })),
+);
+const ForgeOverlay = lazy(() =>
+  import('./ForgeOverlay').then((m) => ({ default: m.ForgeOverlay })),
+);
+const GameEndingScreen = lazy(() =>
+  import('./GameEndingScreen').then((m) => ({ default: m.GameEndingScreen })),
+);
+const HowToPlayModal = lazy(() =>
+  import('./HowToPlayModal').then((m) => ({ default: m.HowToPlayModal })),
+);
+const LevelSelectModal = lazy(() =>
+  import('./LevelSelectModal').then((m) => ({ default: m.LevelSelectModal })),
+);
+const SettingsModal = lazy(() =>
+  import('./SettingsModal').then((m) => ({ default: m.SettingsModal })),
+);
+const AchievementGallery = lazy(() =>
+  import('./analytics/AchievementGallery').then((m) => ({ default: m.AchievementGallery })),
+);
+const PerformanceAnalyticsDashboard = lazy(() =>
+  import('./analytics/PerformanceAnalyticsDashboard').then((m) => ({
+    default: m.PerformanceAnalyticsDashboard,
+  })),
+);
+
+function OverlayLoadingFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-auto absolute inset-0 z-20 flex items-center justify-center bg-[#090807]/65 text-xs font-mono-tabular uppercase tracking-[0.2em] text-amber-200"
+    >
+      Preparing Chamber...
+    </div>
+  );
+}
 
 const defaultHeatSystem = new HeatSystem();
 
@@ -72,6 +110,9 @@ const INITIAL_SNAPSHOT: EngineSnapshot = {
   fps: 60,
   hasSaveData: false,
   corruptedSaveDetected: false,
+  unsupportedSaveDetected: false,
+  unsupportedSaveVersion: null,
+  storageWarning: null,
   saveData: null,
   settings: createDefaultSettings(),
   isFullscreen: false,
@@ -94,6 +135,9 @@ export function GameViewport() {
       ...INITIAL_SNAPSHOT,
       hasSaveData: inspected.saveData !== null,
       corruptedSaveDetected: inspected.status === 'corrupted',
+      unsupportedSaveDetected: inspected.status === 'unsupported_version',
+      unsupportedSaveVersion:
+        inspected.status === 'unsupported_version' ? (inspected.foundSchemaVersion ?? null) : null,
       saveData: inspected.saveData,
     };
   });
@@ -192,6 +236,9 @@ export function GameViewport() {
             <MainMenu
               hasSaveData={snapshot.hasSaveData}
               corruptedSaveDetected={snapshot.corruptedSaveDetected}
+              unsupportedSaveDetected={snapshot.unsupportedSaveDetected}
+              unsupportedSaveVersion={snapshot.unsupportedSaveVersion}
+              storageWarning={snapshot.storageWarning}
               saveData={snapshot.saveData}
               gameCompletion={snapshot.levelCompletion.gameCompletion}
               unlockedAchievementCount={snapshot.levelCompletion.unlockedAchievementCount}
@@ -216,7 +263,9 @@ export function GameViewport() {
           )}
 
           {showForgeHud && (
-            <ForgeOverlay
+            <ErrorBoundary fallbackTitle="Workshop Interface Interrupted" onRecover={() => engine?.returnToMainMenu()}>
+              <Suspense fallback={<OverlayLoadingFallback />}>
+                <ForgeOverlay
               gameState={snapshot.gameState}
               activeLevelId={snapshot.activeLevelId}
               showLevelIntro={snapshot.showLevelIntro}
@@ -343,10 +392,14 @@ export function GameViewport() {
               onReturnToMenu={() => engine?.returnToMainMenu()}
               onButtonHover={handleHover}
             />
+              </Suspense>
+            </ErrorBoundary>
           )}
 
           {hasBlockingModal && (
             <div className="pointer-events-auto absolute inset-0 z-20 overflow-hidden">
+              <ErrorBoundary fallbackTitle="Panel View Interrupted" onRecover={() => engine?.closeOverlay()}>
+                <Suspense fallback={<OverlayLoadingFallback />}>
           {snapshot.gameState === 'LEVEL_SELECT' && (
             <LevelSelectModal
               saveData={snapshot.saveData}
@@ -505,6 +558,8 @@ export function GameViewport() {
               onButtonHover={handleHover}
             />
           )}
+                </Suspense>
+              </ErrorBoundary>
             </div>
           )}
 

@@ -30,7 +30,6 @@ export class AudioManager {
   private mechOutputRpm = 0;
   private mechJammed = false;
   private lastMechTickAtMs = 0;
-  private lastHoverAtMs = 0;
   private lastOverheatWarnAtMs = 0;
   private lastExcessiveAirWarnAtMs = 0;
   private lastMechFaultAtMs = 0;
@@ -208,7 +207,6 @@ export class AudioManager {
       return;
     }
     this.sfxRegistry.recordPlayed('ui_hover', 0.04, nowMs);
-    this.lastHoverAtMs = nowMs;
 
     const now = this.context.currentTime;
     const osc = this.context.createOscillator();

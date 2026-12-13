@@ -3,6 +3,10 @@ import { FORGE_PALETTE } from '../assets/ForgePalette';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../utils/constants';
 
 export class ForgeEnvironmentRenderer {
+  private staticLayerCanvas: HTMLCanvasElement | null = null;
+  private staticLayerHasTextures = false;
+  private foregroundLayerCanvas: HTMLCanvasElement | null = null;
+
   public renderDistantBackground(ctx: CanvasRenderingContext2D, elapsedTime: number, reducedMotion: boolean): void {
     ctx.save();
 
@@ -49,16 +53,72 @@ export class ForgeEnvironmentRenderer {
     reducedMotion = false,
   ): void {
     const textures = assets.getTextures();
+    const hasTextures = Boolean(textures);
+    const floorY = 595;
 
+    if (typeof document !== 'undefined') {
+      if (!this.staticLayerCanvas || (!this.staticLayerHasTextures && hasTextures)) {
+        const canvas = this.staticLayerCanvas ?? document.createElement('canvas');
+        canvas.width = LOGICAL_WIDTH;
+        canvas.height = LOGICAL_HEIGHT;
+        const off = canvas.getContext('2d');
+        if (off) {
+          off.clearRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          this.drawStaticArchitecture(
+            off,
+            textures?.stoneWallCanvas ?? null,
+            textures?.timberGrainCanvas ?? null,
+            textures?.ironPlateCanvas ?? null,
+            floorY,
+          );
+          this.staticLayerCanvas = canvas;
+          this.staticLayerHasTextures = hasTextures;
+        }
+      }
+      if (this.staticLayerCanvas) {
+        ctx.drawImage(this.staticLayerCanvas, 0, 0);
+      } else {
+        this.drawStaticArchitecture(
+          ctx,
+          textures?.stoneWallCanvas ?? null,
+          textures?.timberGrainCanvas ?? null,
+          textures?.ironPlateCanvas ?? null,
+          floorY,
+        );
+      }
+    } else {
+      this.drawStaticArchitecture(
+        ctx,
+        textures?.stoneWallCanvas ?? null,
+        textures?.timberGrainCanvas ?? null,
+        textures?.ironPlateCanvas ?? null,
+        floorY,
+      );
+    }
+
+    // Hanging iron chains from ceiling rail with gentle ambient pendulum sway
+    const swayA = reducedMotion ? 0 : Math.sin(elapsedTime * 0.95) * 0.04;
+    const swayB = reducedMotion ? 0 : Math.sin(elapsedTime * 1.2 + 1.4) * 0.035;
+    this.renderHangingChain(ctx, 412, 84, 58, swayA);
+    this.renderHangingChain(ctx, 888, 162, 66, swayB);
+  }
+
+  private drawStaticArchitecture(
+    ctx: CanvasRenderingContext2D,
+    stoneWallCanvas: HTMLCanvasElement | null,
+    timberTex: HTMLCanvasElement | null,
+    ironTex: HTMLCanvasElement | null,
+    floorY: number,
+  ): void {
     // 1. Stone masonry backdrop (masked around window recess)
-    if (textures?.stoneWallCanvas) {
+    if (stoneWallCanvas) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
       // Cut out window pane aperture so distant sky shows through
       ctx.rect(968, 96, 164, 128);
       ctx.clip('evenodd');
-      ctx.drawImage(textures.stoneWallCanvas, 0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.drawImage(stoneWallCanvas, 0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
       ctx.restore();
     } else {
       ctx.fillStyle = FORGE_PALETTE.stoneDark;
@@ -77,7 +137,6 @@ export class ForgeEnvironmentRenderer {
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
     // 3. Stone flagstone floor
-    const floorY = 595;
     const floorGrad = ctx.createLinearGradient(0, floorY, 0, LOGICAL_HEIGHT);
     floorGrad.addColorStop(0, '#1D1815');
     floorGrad.addColorStop(1, '#090807');
@@ -98,14 +157,7 @@ export class ForgeEnvironmentRenderer {
     ctx.stroke();
 
     // 4. Heavy timber & iron ceiling beams, structural posts, iron platform catwalk, and tool wall rack
-    this.renderTimberAndIronStructure(
-      ctx,
-      textures?.timberGrainCanvas ?? null,
-      textures?.ironPlateCanvas ?? null,
-      floorY,
-      elapsedTime,
-      reducedMotion,
-    );
+    this.renderStaticTimberAndIronStructure(ctx, timberTex, ironTex, floorY);
   }
 
   private renderWindowBars(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
@@ -121,13 +173,11 @@ export class ForgeEnvironmentRenderer {
     ctx.restore();
   }
 
-  private renderTimberAndIronStructure(
+  private renderStaticTimberAndIronStructure(
     ctx: CanvasRenderingContext2D,
     timberTex: HTMLCanvasElement | null,
     ironTex: HTMLCanvasElement | null,
     floorY: number,
-    elapsedTime: number,
-    reducedMotion: boolean,
   ): void {
     const beamH = 56;
     if (timberTex) {
@@ -225,12 +275,6 @@ export class ForgeEnvironmentRenderer {
       ctx.lineTo(tx, rackY + 56);
       ctx.stroke();
     }
-
-    // Hanging iron chains from ceiling rail with gentle ambient pendulum sway
-    const swayA = reducedMotion ? 0 : Math.sin(elapsedTime * 0.95) * 0.04;
-    const swayB = reducedMotion ? 0 : Math.sin(elapsedTime * 1.2 + 1.4) * 0.035;
-    this.renderHangingChain(ctx, 412, 84, 58, swayA);
-    this.renderHangingChain(ctx, 888, 162, 66, swayB);
   }
 
   private renderHangingChain(
@@ -256,6 +300,26 @@ export class ForgeEnvironmentRenderer {
   }
 
   public renderForegroundDecorations(ctx: CanvasRenderingContext2D): void {
+    if (typeof document !== 'undefined') {
+      if (!this.foregroundLayerCanvas) {
+        const canvas = document.createElement('canvas');
+        canvas.width = LOGICAL_WIDTH;
+        canvas.height = LOGICAL_HEIGHT;
+        const off = canvas.getContext('2d');
+        if (off) {
+          this.drawForegroundDecorations(off);
+          this.foregroundLayerCanvas = canvas;
+        }
+      }
+      if (this.foregroundLayerCanvas) {
+        ctx.drawImage(this.foregroundLayerCanvas, 0, 0);
+        return;
+      }
+    }
+    this.drawForegroundDecorations(ctx);
+  }
+
+  private drawForegroundDecorations(ctx: CanvasRenderingContext2D): void {
     ctx.save();
     // Subtle dark foreground timber framing corners anchoring depth without blocking stations
     ctx.fillStyle = 'rgba(10, 9, 8, 0.92)';

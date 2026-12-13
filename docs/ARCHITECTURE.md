@@ -178,5 +178,10 @@ h      = 44330 * [1 - (P_kPa / 101.325)^0.190263]
   - `EnvironmentalParticlePool` extends bounded object reuse to `'frost'`, `'steam'`, and `'celebration'` bursts driven directly by authoritative level climate, furnace/tube heat, and achievement/trial completion events.
   - `MusicManager` and `SoundEffectRegistry` provide 6 original procedural Web Audio tracks (`main_menu`, `foothill_forge`, `high_ridge_hearth`, `experiment_complete`, `level_complete`, `campaign_ending`) with zero external audio assets, single-loop crossfading, pause ducking, `MAX_CONCURRENT_SFX_VOICES = 14`, cooldown gating, independent `ambientVolume` control, and suspended `AudioContext` unlock handling.
   - `SceneTransitionController`, `CinematicIntro.tsx`, operational `pressure-gauge` (`PipeAssembly.ts` / `PressureGaugePanel.tsx`), `Compact HUD` toggle & non-color warning badges (`ForgeOverlay.tsx`), `Skip Reveal` (`StarRatingDisplay.tsx`), and `SETTINGS_SCHEMA_VERSION = 3` migration complete the Phase 18 presentation pass while keeping `SAVE_SCHEMA_VERSION = 5`.
-- **Upcoming Phases (19–20)**:
-  - Bundle code-splitting, performance profiling, final balance pass, and release hardening continue in Phases 19–20.
+- **Phase 19 Quality Assurance, Optimization & Hardening (`vite.config.ts`, `src/ui/ErrorBoundary.tsx`, `src/rendering/`, `tests/`)**:
+  - `GameViewport.tsx` and `ForgeOverlay.tsx` lazily import secondary UI dialogs, analytics (`ui-analytics`), campaign screens (`ui-campaign`), menu modals (`ui-menu-modals`), and workstation control panels behind `<Suspense>` and `<ErrorBoundary>` recovery boundaries while preserving clean initial startup (`index` + `vendor-react` + `sim-core` chunks, largest chunk `453.32 kB`).
+  - `ForgeEnvironmentRenderer`, `HighRidgeEnvironmentRenderer`, and `LightingRenderer` cache static architecture, foreground framing, and radial vignettes onto offscreen `HTMLCanvasElement` surfaces without changing deterministic `1280×720` simulation timing.
+  - `storage.ts` distinguishes `'unsupported_version'` (`schemaVersion > SAVE_SCHEMA_VERSION`) from `'corrupted'` and returns structured `WriteSaveOutcome` quota diagnostics (`GameEngine.ts` + `MainMenu.tsx`).
+  - See [QA_REPORT.md](file:///D:/EmberHypsometer-AG/docs/QA_REPORT.md) for the Phase 19 test architecture, bug resolution log, performance comparison, security audit, and release checklist.
+- **Upcoming Phase (20)**:
+  - Final release packaging, balance verification, and v1.0.0 certification continue in Phase 20.

@@ -8,16 +8,13 @@ import {
  * Generates 60 RPM (CW) and 12 simulated torque units by default when running.
  */
 export class MechanicalDrive {
-  private readonly config: MechanicalSystemConfig;
   private driveRunning = false;
   private transmissionEngaged = false;
   private crankAngleRad = 0;
   private outputShaftAngleRad = 0;
   private operatingSeconds = 0;
 
-  constructor(config: MechanicalSystemConfig = DEFAULT_MECHANICAL_CONFIG) {
-    this.config = config;
-  }
+  constructor(_config: MechanicalSystemConfig = DEFAULT_MECHANICAL_CONFIG) {}
 
   public isDriveRunning(): boolean {
     return this.driveRunning;

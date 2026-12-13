@@ -7,6 +7,9 @@ import { SaveData } from '../utils/storage';
 interface MainMenuProps {
   hasSaveData: boolean;
   corruptedSaveDetected: boolean;
+  unsupportedSaveDetected: boolean;
+  unsupportedSaveVersion: number | null;
+  storageWarning: string | null;
   saveData: SaveData | null;
   gameCompletion: GameCompletionSnapshot;
   unlockedAchievementCount: number;
@@ -32,6 +35,9 @@ interface MainMenuProps {
 export function MainMenu({
   hasSaveData,
   corruptedSaveDetected,
+  unsupportedSaveDetected,
+  unsupportedSaveVersion,
+  storageWarning,
   saveData,
   gameCompletion,
   unlockedAchievementCount,
@@ -133,18 +139,24 @@ export function MainMenu({
             </div>
           )}
 
-          {corruptedSaveDetected && (
+          {(corruptedSaveDetected || unsupportedSaveDetected || storageWarning) && (
             <div
               role="status"
               className="border border-amber-600/50 bg-[#26160D]/90 px-3 py-2 text-xs text-amber-200 flex items-center justify-between gap-2"
             >
-              <span>Corrupted save file ignored.</span>
+              <span>
+                {storageWarning
+                  ? storageWarning
+                  : unsupportedSaveDetected
+                    ? `Newer save schema (v${unsupportedSaveVersion ?? '?'}) preserved untouched.`
+                    : 'Corrupted save file ignored.'}
+              </span>
               <button
                 type="button"
                 onClick={onDismissCorruptedSave}
                 className="underline text-amber-300 hover:text-amber-100 cursor-pointer shrink-0 whitespace-nowrap"
               >
-                Clear
+                {unsupportedSaveDetected || storageWarning ? 'Dismiss' : 'Clear'}
               </button>
             </div>
           )}

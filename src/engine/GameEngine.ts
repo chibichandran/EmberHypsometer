@@ -65,6 +65,9 @@ export class GameEngine {
   private settings: GameSettings;
   private saveData: SaveData | null = null;
   private corruptedSaveDetected = false;
+  private unsupportedSaveDetected = false;
+  private unsupportedSaveVersion: number | null = null;
+  private storageWarning: string | null = null;
   private activeLevelId: string = PLAYABLE_LEVELS[0].id;
   private showLevelIntro = false;
   private hoveredStationId: string | null = null;
@@ -165,6 +168,9 @@ export class GameEngine {
     const result = inspectSaveData(VALID_PLAYABLE_LEVEL_IDS);
     this.saveData = result.saveData;
     this.corruptedSaveDetected = result.status === 'corrupted';
+    this.unsupportedSaveDetected = result.status === 'unsupported_version';
+    this.unsupportedSaveVersion =
+      result.status === 'unsupported_version' ? (result.foundSchemaVersion ?? null) : null;
   }
 
   private getGameplaySceneIdForLevel(levelId: string): SceneId {
@@ -348,7 +354,8 @@ export class GameEngine {
       progressionState,
       updatedAt: new Date().toISOString(),
     };
-    writeSaveData(this.saveData);
+    const writeRes = writeSaveData(this.saveData);
+    this.storageWarning = writeRes.ok ? null : (writeRes.error ?? null);
   }
 
   private persistActivePlayerState(): void {
@@ -375,7 +382,8 @@ export class GameEngine {
       progressionState,
       updatedAt: new Date().toISOString(),
     };
-    writeSaveData(this.saveData);
+    const writeRes = writeSaveData(this.saveData);
+    this.storageWarning = writeRes.ok ? null : (writeRes.error ?? null);
   }
 
   public subscribe(listener: EngineListener): () => void {
@@ -450,6 +458,9 @@ export class GameEngine {
       fps: Math.round(this.fps),
       hasSaveData: this.saveData !== null,
       corruptedSaveDetected: this.corruptedSaveDetected,
+      unsupportedSaveDetected: this.unsupportedSaveDetected,
+      unsupportedSaveVersion: this.unsupportedSaveVersion,
+      storageWarning: this.storageWarning,
       saveData: this.saveData
         ? {
             ...this.saveData,
@@ -565,7 +576,7 @@ export class GameEngine {
   public requestNewGame(): void {
     this.audio.playUiClick();
     this.refreshSaveInspection();
-    if (this.saveData !== null) {
+    if (this.saveData !== null || this.unsupportedSaveDetected) {
       this.stateManager.setState('CONFIRM_NEW_GAME');
       this.notify();
       return;
@@ -780,9 +791,12 @@ export class GameEngine {
       progressionState,
       preservedLevelStates,
     );
-    writeSaveData(freshSave);
+    const writeRes = writeSaveData(freshSave);
     this.saveData = freshSave;
     this.corruptedSaveDetected = false;
+    this.unsupportedSaveDetected = false;
+    this.unsupportedSaveVersion = null;
+    this.storageWarning = writeRes.ok ? null : (writeRes.error ?? null);
 
     this.sceneTransition.trigger(
       levelId === LEVEL_2_ID ? 'Level 2: High Ridge Hearth' : 'Level 1: Foothill Forge',
@@ -798,8 +812,13 @@ export class GameEngine {
 
   public dismissCorruptedSave(): void {
     this.audio.playUiClick();
-    clearSaveData();
+    if (!this.unsupportedSaveDetected) {
+      clearSaveData();
+    }
     this.corruptedSaveDetected = false;
+    this.unsupportedSaveDetected = false;
+    this.unsupportedSaveVersion = null;
+    this.storageWarning = null;
     this.saveData = null;
     this.notify();
   }

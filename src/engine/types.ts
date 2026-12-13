@@ -78,6 +78,9 @@ export interface EngineSnapshot {
   fps: number;
   hasSaveData: boolean;
   corruptedSaveDetected: boolean;
+  unsupportedSaveDetected: boolean;
+  unsupportedSaveVersion: number | null;
+  storageWarning: string | null;
   saveData: SaveData | null;
   settings: GameSettings;
   isFullscreen: boolean;

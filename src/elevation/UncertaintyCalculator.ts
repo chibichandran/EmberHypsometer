@@ -18,12 +18,10 @@ export interface UncertaintyOutcome {
  * the resulting bounds (since boiling temperature decreases as elevation rises).
  */
 export class UncertaintyCalculator {
-  private readonly config: ElevationConfig;
   private readonly pressureCalculator: AtmosphericPressureCalculator;
   private readonly elevationCalculator: ElevationCalculator;
 
   constructor(config: ElevationConfig = DEFAULT_ELEVATION_CONFIG) {
-    this.config = config;
     this.pressureCalculator = new AtmosphericPressureCalculator(config);
     this.elevationCalculator = new ElevationCalculator(config);
   }

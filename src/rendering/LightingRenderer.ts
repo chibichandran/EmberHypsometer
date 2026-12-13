@@ -4,6 +4,9 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../utils/constants';
 import { GraphicsQualityPreset, getGraphicsQualityProfile } from './GraphicsQualityManager';
 
 export class LightingRenderer {
+  private forgeVignetteCanvas: HTMLCanvasElement | null = null;
+  private alpineVignetteCanvas: HTMLCanvasElement | null = null;
+
   public renderHearthLighting(
     ctx: CanvasRenderingContext2D,
     hearthX: number,
@@ -93,21 +96,47 @@ export class LightingRenderer {
   ): void {
     ctx.save();
 
-    // Soft dark corners & edge vignette preserving central forge readability
-    const vignette = ctx.createRadialGradient(
-      LOGICAL_WIDTH * 0.48,
-      LOGICAL_HEIGHT * 0.48,
-      LOGICAL_WIDTH * 0.28,
-      LOGICAL_WIDTH * 0.5,
-      LOGICAL_HEIGHT * 0.5,
-      LOGICAL_WIDTH * 0.72,
-    );
-    vignette.addColorStop(0, 'rgba(9, 8, 7, 0)');
-    vignette.addColorStop(0.75, 'rgba(9, 8, 7, 0.34)');
-    vignette.addColorStop(1, 'rgba(6, 5, 5, 0.76)');
-
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    if (typeof document !== 'undefined') {
+      if (!this.forgeVignetteCanvas) {
+        const canvas = document.createElement('canvas');
+        canvas.width = LOGICAL_WIDTH;
+        canvas.height = LOGICAL_HEIGHT;
+        const off = canvas.getContext('2d');
+        if (off) {
+          const vignette = off.createRadialGradient(
+            LOGICAL_WIDTH * 0.48,
+            LOGICAL_HEIGHT * 0.48,
+            LOGICAL_WIDTH * 0.28,
+            LOGICAL_WIDTH * 0.5,
+            LOGICAL_HEIGHT * 0.5,
+            LOGICAL_WIDTH * 0.72,
+          );
+          vignette.addColorStop(0, 'rgba(9, 8, 7, 0)');
+          vignette.addColorStop(0.75, 'rgba(9, 8, 7, 0.34)');
+          vignette.addColorStop(1, 'rgba(6, 5, 5, 0.76)');
+          off.fillStyle = vignette;
+          off.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          this.forgeVignetteCanvas = canvas;
+        }
+      }
+      if (this.forgeVignetteCanvas) {
+        ctx.drawImage(this.forgeVignetteCanvas, 0, 0);
+      }
+    } else {
+      const vignette = ctx.createRadialGradient(
+        LOGICAL_WIDTH * 0.48,
+        LOGICAL_HEIGHT * 0.48,
+        LOGICAL_WIDTH * 0.28,
+        LOGICAL_WIDTH * 0.5,
+        LOGICAL_HEIGHT * 0.5,
+        LOGICAL_WIDTH * 0.72,
+      );
+      vignette.addColorStop(0, 'rgba(9, 8, 7, 0)');
+      vignette.addColorStop(0.75, 'rgba(9, 8, 7, 0.34)');
+      vignette.addColorStop(1, 'rgba(6, 5, 5, 0.76)');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    }
 
     if (scrimAlpha > 0) {
       ctx.fillStyle = `rgba(9, 8, 7, ${scrimAlpha})`;
@@ -216,7 +245,7 @@ export class LightingRenderer {
     ctx.fillStyle = rightShaft;
     ctx.beginPath();
     ctx.moveTo(924, 78);
-    rightShaft && ctx.lineTo(1114, 78);
+    ctx.lineTo(1114, 78);
     ctx.lineTo(955, 595);
     ctx.lineTo(745, 595);
     ctx.closePath();
@@ -263,20 +292,47 @@ export class LightingRenderer {
 
   public renderAlpineVignette(ctx: CanvasRenderingContext2D, scrimAlpha = 0): void {
     ctx.save();
-    const vignette = ctx.createRadialGradient(
-      LOGICAL_WIDTH * 0.48,
-      LOGICAL_HEIGHT * 0.48,
-      LOGICAL_WIDTH * 0.29,
-      LOGICAL_WIDTH * 0.5,
-      LOGICAL_HEIGHT * 0.5,
-      LOGICAL_WIDTH * 0.74,
-    );
-    vignette.addColorStop(0, 'rgba(7, 13, 24, 0)');
-    vignette.addColorStop(0.75, 'rgba(7, 13, 24, 0.34)');
-    vignette.addColorStop(1, 'rgba(5, 9, 17, 0.78)');
-
-    ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    if (typeof document !== 'undefined') {
+      if (!this.alpineVignetteCanvas) {
+        const canvas = document.createElement('canvas');
+        canvas.width = LOGICAL_WIDTH;
+        canvas.height = LOGICAL_HEIGHT;
+        const off = canvas.getContext('2d');
+        if (off) {
+          const vignette = off.createRadialGradient(
+            LOGICAL_WIDTH * 0.48,
+            LOGICAL_HEIGHT * 0.48,
+            LOGICAL_WIDTH * 0.29,
+            LOGICAL_WIDTH * 0.5,
+            LOGICAL_HEIGHT * 0.5,
+            LOGICAL_WIDTH * 0.74,
+          );
+          vignette.addColorStop(0, 'rgba(7, 13, 24, 0)');
+          vignette.addColorStop(0.75, 'rgba(7, 13, 24, 0.34)');
+          vignette.addColorStop(1, 'rgba(5, 9, 17, 0.78)');
+          off.fillStyle = vignette;
+          off.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+          this.alpineVignetteCanvas = canvas;
+        }
+      }
+      if (this.alpineVignetteCanvas) {
+        ctx.drawImage(this.alpineVignetteCanvas, 0, 0);
+      }
+    } else {
+      const vignette = ctx.createRadialGradient(
+        LOGICAL_WIDTH * 0.48,
+        LOGICAL_HEIGHT * 0.48,
+        LOGICAL_WIDTH * 0.29,
+        LOGICAL_WIDTH * 0.5,
+        LOGICAL_HEIGHT * 0.5,
+        LOGICAL_WIDTH * 0.74,
+      );
+      vignette.addColorStop(0, 'rgba(7, 13, 24, 0)');
+      vignette.addColorStop(0.75, 'rgba(7, 13, 24, 0.34)');
+      vignette.addColorStop(1, 'rgba(5, 9, 17, 0.78)');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    }
 
     if (scrimAlpha > 0) {
       ctx.fillStyle = `rgba(6, 10, 18, ${scrimAlpha})`;

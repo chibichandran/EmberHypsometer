@@ -2,6 +2,17 @@
 
 All notable changes to **Ember Hypsometer** are documented in this file.
 
+## [0.19.0] - Phase 19: Testing, Optimization and Bug Fixes
+
+### Added & Improved
+- **Structured Automated Verification Suite (`tests/`)**: Expanded test coverage via `tests/unit/scientific.unit.ts` (Antoine/ISA math across `60–101.325 kPa`, round-trip tolerances, invalid inputs, and Hypsometer cold drift/invalidation), `tests/unit/mechanical.unit.ts` (`12T->24T->36T` & `24T->36T | 24T->60T`, power conservation, lubricant `5->4->0`), `tests/unit/persistence.unit.ts` (schema migrations, future-version protection, quota failures, CSV injection & Unicode), and `tests/integration/campaign.integration.ts` (complete deterministic `110`-objective Level 1 + Level 2 campaign verification), exposed via `npm run test`, `test:unit`, `test:integration`, and `test:regression`.
+- **Bundle Splitting, Asset Compression & React Error Recovery (`vite.config.ts`, `GameViewport.tsx`, `ForgeOverlay.tsx`, `ErrorBoundary.tsx`)**: Added lazy loading (`React.lazy` + `<Suspense>`) for optional menus, analytics, campaign screens, and workstation panels, plus `manualChunks` separation (`vendor-react`, `sim-core`, `ui-analytics`, `ui-campaign`, `ui-menu-modals`) eliminating Vite `>500 kB` chunk warnings (`largest chunk: 453.32 kB`, initial JS startup payload `-28.8%` raw / `-24.6%` gzip) and compressed level artwork JPEGs (`-89.9%`: `1,699.82 kB -> 171.00 kB`).
+- **Offscreen Canvas Caching & Bug Fixes (`src/rendering/`, `src/utils/storage.ts`, `src/engine/`, `src/analytics/CSVExportService.ts`)**: Cached static workshop masonry/beams/windows and forge/alpine vignettes onto offscreen canvases, distinguished `'unsupported_version'` future saves (`schemaVersion > 5`) from corrupted saves so newer progress is never silently overwritten, surfaced `WriteSaveOutcome` storage quota warnings, neutralized leading control characters before CSV formula prefixes, and resolved 6 `--noUnusedLocals --noUnusedParameters` findings.
+- **QA, Performance & Release Documentation (`docs/QA_REPORT.md`, `README.md`, `docs/ARCHITECTURE.md`)**: Documented confirmed bug resolutions, scientific reference checks, before-and-after bundle/asset metrics, Chromium production-preview verification, accessibility/security reviews, and release-readiness status.
+
+### Known Limitations
+- Standalone Edge, Firefox, Safari, physical loudspeaker auditioning, OS Print Preview dialogs, interactive Chrome DevTools frame-time `p95`/JS heap profiling, and a full manual live-browser playthrough of Level 2 (`High Ridge Hearth`) remain unexecuted in the headless Chromium verification container.
+
 ## [0.18.0] - Phase 18: Visual Effects, Sound and UI Polishing
 
 ### Added

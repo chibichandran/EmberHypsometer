@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { TubeId } from '../barometric/BarometricConfiguration';
 import { BarometricSimulationSnapshot } from '../barometric/BarometricSimulation';
 import { ElevationCalculationSnapshot } from '../elevation/ElevationState';
@@ -25,20 +25,46 @@ import {
   UnlockedAchievementEvent,
 } from '../progression/LevelResult';
 import { AchievementNotification } from './AchievementNotification';
-import { AdvancedGearControlPanel } from './AdvancedGearControlPanel';
-import { BarometricTubeControlPanel } from './BarometricTubeControlPanel';
-import { BellowsControlPanel } from './BellowsControlPanel';
-import { ElevationCalculationPanel } from './ElevationCalculationPanel';
 import { EnvironmentStatusHUD } from './EnvironmentStatusHUD';
-import { FurnaceControlPanel } from './FurnaceControlPanel';
-import { GearControlPanel } from './GearControlPanel';
-import { HypsometerControlPanel } from './HypsometerControlPanel';
-import { Level2CompletionScreen } from './Level2CompletionScreen';
-import { LevelCompletionScreen } from './LevelCompletionScreen';
+import { ErrorBoundary } from './ErrorBoundary';
 import { MechanicalStatusHUD } from './MechanicalStatusHUD';
-import { MountainWeatherPanel } from './MountainWeatherPanel';
-import { PressureGaugePanel } from './PressureGaugePanel';
-import { WindShieldControlPanel } from './WindShieldControlPanel';
+
+const AdvancedGearControlPanel = lazy(() =>
+  import('./AdvancedGearControlPanel').then((m) => ({ default: m.AdvancedGearControlPanel })),
+);
+const BarometricTubeControlPanel = lazy(() =>
+  import('./BarometricTubeControlPanel').then((m) => ({ default: m.BarometricTubeControlPanel })),
+);
+const BellowsControlPanel = lazy(() =>
+  import('./BellowsControlPanel').then((m) => ({ default: m.BellowsControlPanel })),
+);
+const ElevationCalculationPanel = lazy(() =>
+  import('./ElevationCalculationPanel').then((m) => ({ default: m.ElevationCalculationPanel })),
+);
+const FurnaceControlPanel = lazy(() =>
+  import('./FurnaceControlPanel').then((m) => ({ default: m.FurnaceControlPanel })),
+);
+const GearControlPanel = lazy(() =>
+  import('./GearControlPanel').then((m) => ({ default: m.GearControlPanel })),
+);
+const HypsometerControlPanel = lazy(() =>
+  import('./HypsometerControlPanel').then((m) => ({ default: m.HypsometerControlPanel })),
+);
+const Level2CompletionScreen = lazy(() =>
+  import('./Level2CompletionScreen').then((m) => ({ default: m.Level2CompletionScreen })),
+);
+const LevelCompletionScreen = lazy(() =>
+  import('./LevelCompletionScreen').then((m) => ({ default: m.LevelCompletionScreen })),
+);
+const MountainWeatherPanel = lazy(() =>
+  import('./MountainWeatherPanel').then((m) => ({ default: m.MountainWeatherPanel })),
+);
+const PressureGaugePanel = lazy(() =>
+  import('./PressureGaugePanel').then((m) => ({ default: m.PressureGaugePanel })),
+);
+const WindShieldControlPanel = lazy(() =>
+  import('./WindShieldControlPanel').then((m) => ({ default: m.WindShieldControlPanel })),
+);
 
 interface ForgeOverlayProps {
   gameState: GameState;
@@ -1162,6 +1188,8 @@ export function ForgeOverlay({
         </div>
       </div>
 
+      <ErrorBoundary fallbackTitle="Instrument Panel Error" onRecover={onReturnToMenu}>
+      <Suspense fallback={null}>
       {/* Furnace Control Panel (opened by pressing E near Cinder Hearth) */}
       {furnacePanelOpen && !isPaused && !showLevelIntro && (
         <FurnaceControlPanel
@@ -1342,6 +1370,8 @@ export function ForgeOverlay({
           onButtonHover={onButtonHover}
         />
       )}
+      </Suspense>
+      </ErrorBoundary>
 
       {/* Bottom Floor Equipment Information & Controls Panel (sits below y=595) */}
       <section
@@ -1654,6 +1684,8 @@ export function ForgeOverlay({
       )}
 
       {/* Level 1 Completion Evaluation Screen */}
+      <ErrorBoundary fallbackTitle="Completion Report Error" onRecover={onCloseCompletionScreen}>
+      <Suspense fallback={null}>
       {completionScreenOpen && !isLevel2 && levelCompletion.result && !isPaused && (
         <LevelCompletionScreen
           result={levelCompletion.result}
@@ -1690,6 +1722,8 @@ export function ForgeOverlay({
           onButtonHover={onButtonHover}
         />
       )}
+      </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }
