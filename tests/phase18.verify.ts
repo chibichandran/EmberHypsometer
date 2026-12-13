@@ -110,8 +110,8 @@ function createMockAudioContext() {
 }
 
 // 1. Version, Phase, Levels, Objectives, Achievements & Closing Quote Regression
-assert.equal(GAME_VERSION, '0.19.0');
-assert.equal(GAME_PHASE, 'Phase 19');
+assert.equal(GAME_VERSION, '1.0.0');
+assert.equal(GAME_PHASE, 'Phase 20');
 assert.equal(SAVE_SCHEMA_VERSION, 5);
 assert.equal(SETTINGS_SCHEMA_VERSION, 3);
 assert.equal(PLAYABLE_LEVELS.length, 2);

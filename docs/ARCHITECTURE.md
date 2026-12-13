@@ -182,6 +182,96 @@ h      = 44330 * [1 - (P_kPa / 101.325)^0.190263]
   - `GameViewport.tsx` and `ForgeOverlay.tsx` lazily import secondary UI dialogs, analytics (`ui-analytics`), campaign screens (`ui-campaign`), menu modals (`ui-menu-modals`), and workstation control panels behind `<Suspense>` and `<ErrorBoundary>` recovery boundaries while preserving clean initial startup (`index` + `vendor-react` + `sim-core` chunks, largest chunk `453.32 kB`).
   - `ForgeEnvironmentRenderer`, `HighRidgeEnvironmentRenderer`, and `LightingRenderer` cache static architecture, foreground framing, and radial vignettes onto offscreen `HTMLCanvasElement` surfaces without changing deterministic `1280×720` simulation timing.
   - `storage.ts` distinguishes `'unsupported_version'` (`schemaVersion > SAVE_SCHEMA_VERSION`) from `'corrupted'` and returns structured `WriteSaveOutcome` quota diagnostics (`GameEngine.ts` + `MainMenu.tsx`).
-  - See [QA_REPORT.md](file:///D:/EmberHypsometer-AG/docs/QA_REPORT.md) for the Phase 19 test architecture, bug resolution log, performance comparison, security audit, and release checklist.
-- **Upcoming Phase (20)**:
-  - Final release packaging, balance verification, and v1.0.0 certification continue in Phase 20.
+  - See [QA_REPORT.md](file:///D:/EmberHypsometer-AG/docs/QA_REPORT.md) for the Phase 19–20 test architecture, bug resolution log, performance comparison, security audit, and release checklist.
+- **Phase 20 Deployment, Release Packaging & Final Verification (`v1.0.0`)**:
+  - Updated `vite.config.ts` with subpath-aware `base` (`VITE_BASE_PATH ?? (command === 'build' || isPreview ? '/EmberHypsometer/' : '/')`) so `vite dev` runs cleanly at `/`, while `vite build`, `vite preview`, and GitHub Pages resolve `/EmberHypsometer/` assets and lazy chunks cleanly.
+  - Added original geometric SVG favicon (`public/favicon.svg`), theme color, and OpenGraph metadata in `index.html`, plus automated GitHub Actions verification (`.github/workflows/ci.yml`) and explicit manual GitHub Pages deployment (`.github/workflows/deploy.yml` triggered via `workflow_dispatch`).
+  - Resolved `BUG-20-01` uncovered during live interactive Level 2 browser verification (`HIGH_RIDGE_SOLID_OBJECTS` cleared of the floor-blocking `ridge-hearth-pier` so players walk unimpeded across the hearth floor to `Charcoal Storage`).
+
+---
+
+## 9. System Architecture Diagrams
+
+### Overall System Architecture
+```mermaid
+flowchart TB
+  UI["React UI Shell (MainMenu, Modals, HUD, Workbench, Analytics)"]
+  EB["ErrorBoundary & Suspense Lazy Chunks"]
+  ENG["GameEngine (Single Simulation Authority)"]
+  LOOP["GameLoop (rAF delta clamp 0.05s)"]
+  CAN["1280x720 Canvas Renderer + Static Layer Cache"]
+  PHYS["CollisionSystem & InteractionManager"]
+  SIM["HeatSystem (Heat, Airflow, Wind, Gear, Barometric, Hypsometer, Elevation)"]
+  PROG["Progression, 30 Achievements & PlayerAnalyticsCoordinator"]
+  AUD["Web Audio Engine (MusicManager + SoundEffectRegistry)"]
+  LS["localStorage (Save v5, Settings v3)"]
+
+  UI <--> EB <--> ENG
+  ENG --> LOOP --> SIM
+  ENG --> CAN
+  ENG --> PHYS
+  SIM --> PROG
+  ENG --> AUD
+  PROG <--> LS
+  ENG <--> LS
+```
+
+### Gameplay State Transitions
+```mermaid
+stateDiagram-v2
+  [*] --> MAIN_MENU
+  MAIN_MENU --> LEVEL_SELECT: Level Selection
+  MAIN_MENU --> SETTINGS: Settings
+  MAIN_MENU --> HOW_TO_PLAY: How to Play
+  MAIN_MENU --> CONFIRM_NEW_GAME: New Game (with Save)
+  CONFIRM_NEW_GAME --> FORGE_PREVIEW: Confirm
+  MAIN_MENU --> FORGE_PREVIEW: New Game / Continue
+  LEVEL_SELECT --> FORGE_PREVIEW: Enter Unlocked Level
+  FORGE_PREVIEW --> PAUSED: Escape (No Panel Open)
+  PAUSED --> FORGE_PREVIEW: Resume
+  PAUSED --> MAIN_MENU: Quit to Menu
+```
+
+### Scientific Experiment & Elevation Pipeline
+```mermaid
+flowchart LR
+  HEARTH["Cinder Hearth (850-950C)"] --> TUBES["Barometric Tubes A/B/C (Boiling Equilibrium)"]
+  WIND["Wind Shield (>=75% L2)"] --> TUBES
+  TUBES --> HYPSO["Hypsometer Calibration (Ref A 0C / Ref B 100C)"]
+  HYPSO --> MEAN["Mean Boiling Temp (T_mean +/- u_T)"]
+  MEAN --> ANTOINE["Antoine Equation -> Pressure (kPa)"]
+  ANTOINE --> ISA["ISA Equation -> Elevation (m) & Bounds"]
+  ISA --> JOURNAL["12-Entry Observation Journal & Trials"]
+```
+
+### Mechanical Simulation Flow
+```mermaid
+flowchart LR
+  INPUT["Input Drive (60 RPM CW, 12u)"] --> TOPO["Gear Network Topology & Coaxial Couplings"]
+  TOPO --> RATIO["Ratio Product & 0.90^n Efficiency"]
+  STRESS["Stress Model (Load, Cold Drag, Wind, Lube)"] --> COND["Condition (Normal..Jammed)"]
+  RATIO --> OUTPUT["Output Shaft (P_out <= P_in)"]
+  COND --> OUTPUT
+  OUTPUT --> BELLOWS["Automated Bellows Adapter"]
+```
+
+### Save, Persistence & Analytics Flow
+```mermaid
+flowchart LR
+  RUN["Validated Level / Trial Completion"] --> IDEMP["Idempotent Run & Experiment Keys"]
+  IDEMP --> HIST["Bounded 50-Run History"]
+  IDEMP --> LIFE["Lifetime Statistics & Personal Records"]
+  IDEMP --> ACH["30 Achievements Evaluator"]
+  HIST --> AGG["12-Chart Aggregator & Filters"]
+  LIFE --> AGG
+  AGG --> CSV["Formula-Safe CSV Blob Export"]
+  RUN --> MIG["Schema v5 Serializer / Migration"] --> STORE["localStorage (ember_hypsometer_save_v1)"]
+```
+
+### CI & Deployment Pipeline
+```mermaid
+flowchart LR
+  PR["Push / PR to main"] --> CI["GitHub Actions CI (npm ci, test, lint, build)"]
+  MANUAL["Manual workflow_dispatch (After Release Approval)"] --> PAGES_BUILD["Pages Build (VITE_BASE_PATH=/EmberHypsometer/)"]
+  PAGES_BUILD --> ART["Upload dist/ Artifact"] --> DEPLOY["deploy-pages -> GitHub Pages"]
+```

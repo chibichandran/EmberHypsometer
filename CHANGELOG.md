@@ -2,6 +2,19 @@
 
 All notable changes to **Ember Hypsometer** are documented in this file.
 
+## [1.0.0] - Phase 20: Deployment, Documentation and Final Release
+
+### Added & Changed
+- **Official Release Preparation (`1.0.0` / `Phase 20`)**: Updated `GAME_VERSION`, `GAME_PHASE`, `package.json`, `package-lock.json`, `metadata.json`, and automated version assertions while preserving `SAVE_SCHEMA_VERSION = 5` and `SETTINGS_SCHEMA_VERSION = 3`.
+- **Subpath Hosting, Website Metadata & SVG Favicon (`vite.config.ts`, `index.html`, `public/favicon.svg`)**: Configured subpath-aware Vite build and preview (`VITE_BASE_PATH ?? (command === 'build' || isPreview ? '/EmberHypsometer/' : '/')`), added custom SVG favicon (`public/favicon.svg`), `#121212` theme color, accessible language metadata, and OpenGraph/Twitter summary tags.
+- **GitHub Actions CI & Pages Deployment (`.github/workflows/ci.yml`, `.github/workflows/deploy.yml`)**: Added Linux CI workflow (`npm ci`, `npm test`, `npm run lint`, `npm run build`) and explicit `workflow_dispatch` GitHub Pages artifact upload/deploy workflow.
+- **Confirmed Level 2 Layout Bug Fix (`BUG-20-01`, `src/physics/CollisionSystem.ts`, `tests/integration/campaign.integration.ts`)**: Removed obstructive floor-level `ridge-hearth-pier` wall in `HIGH_RIDGE_SOLID_OBJECTS` so players walk smoothly past Cinder Hearth to `Charcoal Storage` (`x = 84..220`) in High Ridge Hearth, verified by a new spatial reachability test and full live Chromium campaign playthrough.
+- **Comprehensive Documentation & Curated Screenshots (`README.md`, `docs/`)**: Created `USER_MANUAL.md`, `SCIENTIFIC_GUIDE.md`, `DATA_DICTIONARY.md`, `PROJECT_SHOWCASE.md`, `DEVELOPMENT_HISTORY.md`, `PRIVACY.md`, `CREDITS.md`, `RELEASE_NOTES_v1.0.0.md`, updated `ARCHITECTURE.md` (with Mermaid diagrams) and `QA_REPORT.md`, and captured `15` actual production Chromium screenshots under `docs/screenshots/`.
+
+### Known Limitations
+- Public GitHub Pages URL publication (`chibichandran/EmberHypsometer`) and GitHub `v1.0.0` tag/release remain pending explicit owner approval.
+- Standalone desktop Edge, Firefox, Safari, physical loudspeaker auditioning, native OS Print Preview dialogs, and interactive Chrome DevTools `p95` millisecond frame-time / JS heap snapshots remain unexecuted in the headless environment.
+
 ## [0.19.0] - Phase 19: Testing, Optimization and Bug Fixes
 
 ### Added & Improved

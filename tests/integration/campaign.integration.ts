@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { HeatSystem } from '../../src/heat/HeatSystem';
 import { LEVEL_1_ID, LEVEL_2_ID } from '../../src/progression/LevelProgressionManager';
-import { CollisionSystem, DEFAULT_FORGE_SPAWN } from '../../src/physics/CollisionSystem';
+import {
+  CollisionSystem,
+  DEFAULT_FORGE_SPAWN,
+  HIGH_RIDGE_SPAWN,
+  createForgeCollisionManager,
+} from '../../src/physics/CollisionSystem';
 import { PlayerEntity } from '../../src/objects/PlayerEntity';
 import { AnalyticsFilterController, createDefaultAnalyticsFilterState } from '../../src/analytics/AnalyticsFilterController';
 import { FOOTHILL_FORGE_RESOURCES, HIGH_RIDGE_HEARTH_RESOURCES } from '../../src/levels/LevelResourceConfiguration';
@@ -64,6 +69,23 @@ const body = {
 const resolved = collision.resolveStep(prevX, prevY, body, 0.05, true);
 assert.ok(resolved.x > DEFAULT_FORGE_SPAWN.x);
 assert.ok(resolved.y < DEFAULT_FORGE_SPAWN.y);
+
+// Regression BUG-20-01: High Ridge Hearth player must walk unobstructed from spawn to Charcoal Storage (x=152)
+const highRidgeCollision = new CollisionSystem(createForgeCollisionManager(LEVEL_2_ID));
+let walkX = HIGH_RIDGE_SPAWN.x;
+let walkY = HIGH_RIDGE_SPAWN.y;
+for (let step = 0; step < 30; step += 1) {
+  const res = highRidgeCollision.resolveStep(
+    walkX,
+    walkY,
+    { x: walkX - 15, y: walkY, vx: -300, vy: 0, width: player.width, height: player.height },
+    0.05,
+    true,
+  );
+  walkX = res.x;
+  walkY = res.y;
+}
+assert.ok(walkX <= 160, `High Ridge path to Charcoal Storage obstructed at x=${walkX}`);
 
 // =====================================================================
 // LEVEL 1 — FOOTHILL FORGE COMPLETE 50-OBJECTIVE PLAYTHROUGH

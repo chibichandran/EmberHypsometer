@@ -2,7 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-export default defineConfig({
+export default defineConfig(({ command, isPreview }) => ({
+  base:
+    process.env.VITE_BASE_PATH ??
+    (command === 'build' || isPreview ? '/EmberHypsometer/' : '/'),
   plugins: [react(), tailwindcss()],
   build: {
     rollupOptions: {
@@ -56,4 +59,4 @@ export default defineConfig({
     port: 3000,
     allowedHosts: true,
   },
-});
+}));

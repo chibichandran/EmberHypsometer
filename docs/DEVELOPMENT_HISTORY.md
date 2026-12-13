@@ -1,0 +1,28 @@
+# Ember Hypsometer — Development History (Phases 01–20)
+
+All historical commits below are verified directly from `git log` on branch `main`:
+
+| Phase | Date | Commit | Title & Milestone Scope |
+| :--- | :--- | :--- | :--- |
+| Init | `2026-12-06` | `0d87226` | **Create README.md** — Initial repository creation. |
+| Bootstrap | `2026-12-06` | `ae0b69d` | **Initialize Ember Hypsometer project architecture** — Vite + React + TypeScript scaffold. |
+| **Phase 01** | `2026-12-06` | `ec91ab1` | **Game Foundation and Core Architecture** — `GameEngine`, `requestAnimationFrame` `GameLoop`, `GameStateManager`, `SceneManager`, `CanvasScaler`, `InputManager`, `AssetRegistry`. |
+| **Phase 02** | `2026-12-06` | `7773328` | **Main Menu and Game Navigation** — Forged blacksmith UI shell, keyboard navigation, settings/credits/how-to-play modals, `localStorage` persistence foundation. |
+| **Phase 03** | `2026-12-06` | `d30e0fa` | **Game Environment and Background** — `ForgeEnvironmentRenderer`, procedural stone/timber/iron textures, level workstations, furnace & bellows rigs, `EmberPool`/`SmokePool`. |
+| **Phase 04** | `2026-12-06` | `edf3e76` | **Player Character and Movement System** — `PlayerEntity`, delta-time acceleration/deceleration, gravity, jump impulse, animated limbs/cloth (`PlayerAnimationController`). |
+| **Phase 05** | `2026-12-06` | `c18edfd` | **Collision and Interaction System** — `CollisionManager`, one-way elevated decks, `InteractionManager` proximity priority scoring, `Q` target cycling, `F3` collision debug overlay. |
+| **Phase 06** | `2026-12-06` | `00fb2ad` | **Cinder Hearth and Heat Management** — Charcoal storage/inventory rationing (`+5`/`+10`), finite conservation invariants, thermal heating/cooling equilibrium, Foothill early tutorial objectives. |
+| **Phase 07** | `2026-12-06` | `aa6e36d` | **Bellows and Airflow Management** — Manual bellows pumping (`+12%`, `0.6s` cycle), `0–100%` draft shutter, `CombustionModel` 5-band airflow efficiency curves, optimal `60–80%` equilibration. |
+| **Phase 08** | `2026-12-06` | `cd29a27` | **Coupled Gear Mechanism and Mechanical Puzzles** — Fixed-module (`2.5 px`) gear placement (`12T`–`60T`), mesh clearance, CW/CCW rotation, RPM/torque transfer, bellows automation coupling (`The Broken Transmission`). |
+| **Phase 09** | `2026-12-06` | `dba6be6` | **Barometric Tube System and Boiling Simulation** — Three vented barometric water columns, `3750 mL` water budget conservation, Antoine boiling equilibrium (`~97.8°C`), heat valves, `15s` simultaneous hold. |
+| **Phase 10** | `2026-12-07` | `0973107` | **Hypsometer Calibration and Scientific Measurement** — Two-point (`0.0°C` / `100.0°C`) instrument calibration, lag & deterministic noise simulation, `5s` reading stability, statistical measurement analysis. |
+| **Phase 11** | `2026-12-07` | `171b386` | **Elevation Calculation and Scientific Observation System** — Guided Stages A–F calculation workbench, Antoine pressure & ISA elevation equations, uncertainty propagation, 12-entry Scientific Observation Journal. |
+| **Phase 12** | `2026-12-07` | `078419f` | **Level 1 Completion, Performance Scoring and Progression** — Objectives `1–50`, *The Forge Master's Trial*, 100-point rubric, 1–3 star titles, achievement system, `LevelCompletionScreen`, Level 2 unlock gate. |
+| **Phase 13** | `2026-12-10` | `8308c3f` | **High Ridge Hearth Environment and Gameplay** — Level 2 (`−10°C`, `70.1 kPa`), deterministic mountain wind/gusts, snow/frost rendering, `WindShieldController`, `MountainWeatherPanel`, `The Frozen Hearth` challenge. |
+| **Phase 14** | `2026-12-10` | `deb9889` | **Advanced Mechanical Puzzles and Compound Gear Transmission** — `11`-gear Level 2 pool, coaxial countershaft (`24T → 36T \| 24T → 60T`), mechanical stress model, `5`-charge lubricant maintenance, jam recovery. |
+| **Phase 15** | `2026-12-12` | `e779923` | **Advanced Scientific Experiments and High-Altitude Measurements** — Cold sensor drift (`-4.2°C` + `6s` warmup), wind-coupled `20s` boiling hold (`≥ 75%` wind shield), comparative cross-level analysis at `~3000.9 m`. |
+| **Phase 16** | `2026-12-12` | `4230f6b` | **Level 2 Final Challenge and Complete Game Progression** — Objectives `51–60` (`110` total), *The Summit Master's Trial*, `/200` combined campaign scoring, 5-scene Ending Sequence, printable `FinalScientificReport`, `v4` save migration. |
+| **Phase 17** | `2026-12-13` | `a1c9a77` | **Advanced Achievements and Performance Analytics** — Persistent player profile, `30` achievements across 7 categories & 5 rarities, 8-section Analytics Dashboard, 12 SVG charts, 50-run bounded history, 12 personal records, formula-safe CSV exports, `v5` saves. |
+| **Phase 18** | `2026-12-13` | `158886f` | **Visual Effects, Sound and UI Polishing** — Procedural 6-track `MusicManager`, `SoundEffectRegistry` (`MAX_CONCURRENT_SFX_VOICES=14`), 4-scene `CinematicIntro`, operational Bourdon `PressureGaugePanel`, `GraphicsQualityManager` (`Low`/`Medium`/`High`), settings `v3`. |
+| **Phase 19** | `2026-12-13` | `0f0d24e` | **Comprehensive Testing, Optimization and Bug Fixes** — `tests/unit/`, `tests/integration/`, `tests/regression/` (6 suites), Vite `manualChunks` & `React.lazy` splitting (`max 453.32 kB`), compressed level imagery (`-89.9%`), offscreen Canvas caching, `<ErrorBoundary>`, `docs/QA_REPORT.md`. |
+| **Phase 20** | *Pending Release* | `HEAD (Pending)` | **Deployment, Documentation and Final Release (`v1.0.0`)** — Subpath base path (`/EmberHypsometer/`), SVG favicon & OG metadata, `.github/workflows/ci.yml` & `deploy.yml`, curated screenshots, user/scientific/showcase/privacy/credits docs, official `v1.0.0` release preparation (pending commit, push & publication approval). |

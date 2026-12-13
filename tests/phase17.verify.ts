@@ -51,8 +51,8 @@ const memStore = new Map<string, string>();
 };
 
 // 1. Version & Baseline Levels / Objectives Regression (Phases 01-16+)
-assert.equal(GAME_VERSION, '0.19.0');
-assert.equal(GAME_PHASE, 'Phase 19');
+assert.equal(GAME_VERSION, '1.0.0');
+assert.equal(GAME_PHASE, 'Phase 20');
 assert.equal(SAVE_SCHEMA_VERSION, 5);
 assert.equal(PLAYABLE_LEVELS.length, 2);
 assert.equal(FOOTHILL_TUTORIAL_OBJECTIVES.length, 50);

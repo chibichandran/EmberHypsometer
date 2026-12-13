@@ -83,15 +83,9 @@ export const DEFAULT_FORGE_SPAWN = {
   facing: 'right' as const,
 };
 
-export const HIGH_RIDGE_SOLID_OBJECTS: readonly SolidRect[] = [
-  {
-    id: 'ridge-hearth-pier',
-    x: 236,
-    y: 340,
-    width: 82,
-    height: 255,
-  },
-];
+// High Ridge places Charcoal Storage to the left of Cinder Hearth (x = 84..220),
+// so no floor-level solid wall may obstruct walking in front of the furnace arch.
+export const HIGH_RIDGE_SOLID_OBJECTS: readonly SolidRect[] = [];
 
 export const HIGH_RIDGE_ONE_WAY_PLATFORMS: readonly SolidRect[] = [
   {
